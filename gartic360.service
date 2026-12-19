@@ -1,0 +1,18 @@
+[Unit]
+Description=Gartic 360 server
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/gartic360
+ExecStart=/usr/bin/node /opt/gartic360/server.js
+Environment=PORT=7777
+Restart=always
+RestartSec=2
+# roda sem privilegios
+User=nobody
+Group=nogroup
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
