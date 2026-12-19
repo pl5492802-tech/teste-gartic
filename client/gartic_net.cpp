@@ -67,7 +67,12 @@ void GarticSocket::Close() {
 bool GarticSocket::Begin(const char* host, int port) {
     Close();
     NetInitOnce();
-    unsigned long ip = inet_addr(host);
+    unsigned long ip = 0;
+#if defined(_XBOX) || defined(_WIN32)
+    ip = inet_addr(host);
+#else
+    { struct in_addr ia; if (inet_pton(AF_INET, host, &ia) != 1) return false; ip = ia.s_addr; }   // xsdk nao tem inet_addr
+#endif
     if (ip == 0xFFFFFFFFul || ip == 0) return false;      // so aceita IP em texto
     int s = (int)socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (s == (int)G_INVALID) return false;
@@ -102,8 +107,16 @@ GarticSocket::State GarticSocket::Poll() {
 #else
         socklen_t len = sizeof(err);
 #endif
+#if defined(__XSDK__)
+        // xsdk: o XAM recusa SO_ERROR, entao confirma a conexao com um recv sem bloquear
+        (void)err; (void)len;
+        char probe;
+        int pr = (int)recv(m_sock, &probe, 1, 0);
+        if (pr == 0 || (pr < 0 && !G_WOULDBLOCK)) { Close(); return m_state; }
+#else
         getsockopt(m_sock, SOL_SOCKET, SO_ERROR, (char*)&err, &len);
         if (err != 0) { Close(); return m_state; }
+#endif
         m_state = S_CONNECTED;
     }
     return m_state;
