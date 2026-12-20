@@ -19,7 +19,8 @@ add_executable(gartic360
     ${CL}/gartic_net.cpp
     ${CL}/gartic_client.cpp
     ${CL}/gartic_render.cpp
-    ${CL}/gartic_app.cpp)
+    ${CL}/gartic_app.cpp
+    ${CL}/gartic_assets.cpp)
 target_include_directories(gartic360 PRIVATE ${CL})
 target_compile_definitions(gartic360 PRIVATE
     GARTIC_DEFAULT_HOST="${GARTIC_HOST}" GARTIC_DEFAULT_PORT=${GARTIC_PORT})
