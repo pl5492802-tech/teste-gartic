@@ -52,6 +52,7 @@ const DEFAULT_WORDS_ES = [
   'camion', 'autobus', 'tren', 'helicoptero', 'submarino', 'moto', 'taxi', 'ambulancia', 'semaforo', 'puente'
 ];
 
+const { THEMES, pool: themePool } = require('./words_data');
 let WORDS = DEFAULT_WORDS;
 let WORDS_ES = DEFAULT_WORDS_ES;
 try {
@@ -119,7 +120,7 @@ function bcastExcept(room, except, ...f) { for (const c of room.players.values()
 
 // ---------------- salas ----------------
 function roomInfo(r) {
-  return [r.id, r.name, r.players.size, r.max, r.password ? 1 : 0, r.phase === 'lobby' ? 0 : 1, r.lang];
+  return [r.id, r.name, r.players.size, r.max, r.password ? 1 : 0, r.phase === 'lobby' ? 0 : 1, r.lang, r.theme];
 }
 function sendRoomList(c) {
   send(c, 'ROOMLIST');
@@ -142,12 +143,21 @@ function sendState(r) {
 }
 function sysMsg(r, text) { bcast(r, 'SYS', text); }
 
-function createRoom(host, name, max, isPrivate, password, quick, lang) {
+// palavras de uma sala: tema escolhido; em 'todos' usa words.txt / words.es.txt se existirem
+function wordPool(lang, theme) {
+  if (!theme || theme === 'todos') {
+    if (lang === 'es' && WORDS_ES !== DEFAULT_WORDS_ES) return WORDS_ES;
+    if (lang !== 'es' && WORDS !== DEFAULT_WORDS) return WORDS;
+  }
+  return themePool(lang, theme);
+}
+
+function createRoom(host, name, max, isPrivate, password, quick, lang, theme) {
   if (rooms.size >= MAX_ROOMS) return null;
   const r = {
     id: rid(4), name: clean(name, 20) || (host.nick + "'s room"),
     max: Math.max(2, Math.min(12, max | 0)),
-    isPrivate: !!isPrivate, password: password || '', code: null, quick: !!quick, lang: lang === 'es' ? 'es' : 'pt',
+    isPrivate: !!isPrivate, password: password || '', code: null, quick: !!quick, lang: lang === 'es' ? 'es' : 'pt', theme: THEMES.indexOf(theme) >= 0 ? theme : 'todos',
     players: new Map(), host: null, phase: 'lobby',
     order: [], round: -1, drawer: null, word: '', timeLeft: 0,
     guessed: new Set(), strokes: [], revealed: new Set(),
@@ -169,7 +179,7 @@ function joinRoom(c, r) {
   r.players.set(c.id, c);
   if (!r.host) r.host = c;
   quickQueue.delete(c);
-  send(c, 'JOINED', r.id, r.name, r.code || '-', r.host === c ? 1 : 0, r.isPrivate ? 1 : 0);
+  send(c, 'JOINED', r.id, r.name, r.code || '-', r.host === c ? 1 : 0, r.isPrivate ? 1 : 0, r.lang, r.theme);
   // historico do desenho
   if (r.phase === 'draw' && r.strokes.length) {
     for (const s of r.strokes) send(c, 'STROKE', ...s);
@@ -254,7 +264,7 @@ function nextRound(r) {
   if (!drawer) { endGame(r, 'Fim de jogo'); return; }
   if (r.players.size < 2) { endGame(r, 'Jogadores insuficientes'); return; }
   r.drawer = drawer;
-  const list = r.lang === 'es' ? WORDS_ES : WORDS;
+  const list = wordPool(r.lang, r.theme);
   r.word = list[crypto.randomInt(list.length)].toLowerCase();
   r.strokes = [];
   r.guessed = new Set();
@@ -361,8 +371,8 @@ function handle(c, f) {
     case 'LIST': sendRoomList(c); break;
 
     case 'CREATE': {
-      const [, name, max, priv, pass, lang] = f;
-      const r = createRoom(c, name, parseInt(max, 10) || 8, priv === '1', clean(pass === '-' ? '' : pass, 12), false, lang);
+      const [, name, max, priv, pass, lang, theme] = f;
+      const r = createRoom(c, name, parseInt(max, 10) || 8, priv === '1', clean(pass === '-' ? '' : pass, 12), false, lang, theme);
       if (!r) { send(c, 'ERR', 'Nao foi possivel criar a sala'); break; }
       joinRoom(c, r);
       break;
@@ -385,10 +395,10 @@ function handle(c, f) {
       const qlang = f[1] === 'es' ? 'es' : 'pt';
       let best = null;
       for (const r of rooms.values()) {
-        if (r.isPrivate || r.password || r.players.size >= r.max || r.lang !== qlang) continue;
+        if (r.isPrivate || r.password || r.players.size >= r.max || r.lang !== qlang || r.theme !== 'todos') continue;
         if (!best || r.players.size > best.players.size) best = r;
       }
-      if (!best) best = createRoom(c, 'Partida rapida', 8, false, '', true, qlang);
+      if (!best) best = createRoom(c, 'Partida rapida', 8, false, '', true, qlang, 'todos');
       if (!best) { send(c, 'ERR', 'Servidor cheio'); break; }
       joinRoom(c, best);
       break;
@@ -479,6 +489,6 @@ setInterval(() => {
   for (const c of clients.values()) if (now - c.lastSeen > IDLE_KILL_MS) c.sock.destroy();
 }, 10000);
 
-server.listen(PORT, '0.0.0.0', () => console.log('Gartic 360 ouvindo na porta ' + PORT + ' (' + WORDS.length + ' palavras)'));
+server.listen(PORT, '0.0.0.0', () => console.log('Gartic 360 ouvindo na porta ' + PORT + ' (' + wordPool('pt', 'todos').length + ' palavras PT, ' + wordPool('es', 'todos').length + ' ES, ' + (THEMES.length - 1) + ' temas)'));
 
 module.exports = { server };
