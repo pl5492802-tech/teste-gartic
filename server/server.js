@@ -36,12 +36,36 @@ const DEFAULT_WORDS = [
   'caminhao', 'onibus', 'trem', 'helicoptero', 'submarino', 'moto', 'taxi', 'ambulancia', 'semaforo', 'ponte'
 ];
 
+const DEFAULT_WORDS_ES = [
+  'casa', 'coche', 'gato', 'perro', 'arbol', 'sol', 'luna', 'estrella', 'platano', 'manzana',
+  'pizza', 'pastel', 'helado', 'bicicleta', 'avion', 'barco', 'cohete', 'robot', 'dragon', 'castillo',
+  'princesa', 'pirata', 'tesoro', 'montana', 'playa', 'bosque', 'serpiente', 'pez', 'tiburon', 'ballena',
+  'elefante', 'jirafa', 'leon', 'mono', 'pinguino', 'buho', 'mariposa', 'abeja', 'escarabajo', 'hormiga',
+  'telefono', 'ordenador', 'television', 'mando', 'guitarra', 'piano', 'violin', 'bateria', 'microfono', 'auriculares',
+  'reloj', 'gafas', 'sombrero', 'zapato', 'camiseta', 'mochila', 'paraguas', 'llave', 'puerta', 'ventana',
+  'silla', 'mesa', 'cama', 'sofa', 'nevera', 'cocina', 'lampara', 'espejo', 'tijeras', 'martillo',
+  'pelota', 'futbol', 'baloncesto', 'raqueta', 'medalla', 'trofeo', 'dado', 'cartas', 'ajedrez', 'rompecabezas',
+  'fantasma', 'vampiro', 'zombi', 'bruja', 'monstruo', 'extraterrestre', 'ninja', 'caballero', 'espada', 'escudo',
+  'lluvia', 'nieve', 'volcan', 'arcoiris', 'nube', 'rayo', 'tornado', 'isla', 'desierto', 'cascada',
+  'hamburguesa', 'zanahoria', 'sandia', 'mango', 'fresa', 'chocolate', 'cafe', 'leche', 'pan', 'queso',
+  'corazon', 'ojo', 'mano', 'pie', 'nariz', 'boca', 'oreja', 'diente', 'pelo', 'esqueleto',
+  'camion', 'autobus', 'tren', 'helicoptero', 'submarino', 'moto', 'taxi', 'ambulancia', 'semaforo', 'puente'
+];
+
 let WORDS = DEFAULT_WORDS;
+let WORDS_ES = DEFAULT_WORDS_ES;
 try {
   const f = path.join(__dirname, 'words.txt');
   if (fs.existsSync(f)) {
     const w = fs.readFileSync(f, 'utf8').split(/\r?\n/).map(s => s.trim()).filter(s => s.length >= 2 && s.length <= 24);
     if (w.length >= 20) WORDS = w;
+  }
+} catch (e) { /* usa a lista padrao */ }
+try {   // lista propria em espanhol (opcional): words.es.txt
+  const f = path.join(__dirname, 'words.es.txt');
+  if (fs.existsSync(f)) {
+    const w = fs.readFileSync(f, 'utf8').split(/\r?\n/).map(s => s.trim()).filter(s => s.length >= 2 && s.length <= 24);
+    if (w.length >= 20) WORDS_ES = w;
   }
 } catch (e) { /* usa a lista padrao */ }
 
@@ -95,7 +119,7 @@ function bcastExcept(room, except, ...f) { for (const c of room.players.values()
 
 // ---------------- salas ----------------
 function roomInfo(r) {
-  return [r.id, r.name, r.players.size, r.max, r.password ? 1 : 0, r.phase === 'lobby' ? 0 : 1];
+  return [r.id, r.name, r.players.size, r.max, r.password ? 1 : 0, r.phase === 'lobby' ? 0 : 1, r.lang];
 }
 function sendRoomList(c) {
   send(c, 'ROOMLIST');
@@ -118,12 +142,12 @@ function sendState(r) {
 }
 function sysMsg(r, text) { bcast(r, 'SYS', text); }
 
-function createRoom(host, name, max, isPrivate, password, quick) {
+function createRoom(host, name, max, isPrivate, password, quick, lang) {
   if (rooms.size >= MAX_ROOMS) return null;
   const r = {
     id: rid(4), name: clean(name, 20) || (host.nick + "'s room"),
     max: Math.max(2, Math.min(12, max | 0)),
-    isPrivate: !!isPrivate, password: password || '', code: null, quick: !!quick,
+    isPrivate: !!isPrivate, password: password || '', code: null, quick: !!quick, lang: lang === 'es' ? 'es' : 'pt',
     players: new Map(), host: null, phase: 'lobby',
     order: [], round: -1, drawer: null, word: '', timeLeft: 0,
     guessed: new Set(), strokes: [], revealed: new Set(),
@@ -230,7 +254,8 @@ function nextRound(r) {
   if (!drawer) { endGame(r, 'Fim de jogo'); return; }
   if (r.players.size < 2) { endGame(r, 'Jogadores insuficientes'); return; }
   r.drawer = drawer;
-  r.word = WORDS[crypto.randomInt(WORDS.length)].toLowerCase();
+  const list = r.lang === 'es' ? WORDS_ES : WORDS;
+  r.word = list[crypto.randomInt(list.length)].toLowerCase();
   r.strokes = [];
   r.guessed = new Set();
   r.revealed = new Set();
@@ -336,8 +361,8 @@ function handle(c, f) {
     case 'LIST': sendRoomList(c); break;
 
     case 'CREATE': {
-      const [, name, max, priv, pass] = f;
-      const r = createRoom(c, name, parseInt(max, 10) || 8, priv === '1', clean(pass === '-' ? '' : pass, 12), false);
+      const [, name, max, priv, pass, lang] = f;
+      const r = createRoom(c, name, parseInt(max, 10) || 8, priv === '1', clean(pass === '-' ? '' : pass, 12), false, lang);
       if (!r) { send(c, 'ERR', 'Nao foi possivel criar a sala'); break; }
       joinRoom(c, r);
       break;
@@ -357,12 +382,13 @@ function handle(c, f) {
       break;
     }
     case 'QUICK': {
+      const qlang = f[1] === 'es' ? 'es' : 'pt';
       let best = null;
       for (const r of rooms.values()) {
-        if (r.isPrivate || r.password || r.players.size >= r.max) continue;
+        if (r.isPrivate || r.password || r.players.size >= r.max || r.lang !== qlang) continue;
         if (!best || r.players.size > best.players.size) best = r;
       }
-      if (!best) best = createRoom(c, 'Partida rapida', 8, false, '', true);
+      if (!best) best = createRoom(c, 'Partida rapida', 8, false, '', true, qlang);
       if (!best) { send(c, 'ERR', 'Servidor cheio'); break; }
       joinRoom(c, best);
       break;
