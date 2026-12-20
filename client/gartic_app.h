@@ -8,6 +8,7 @@
 #include <vector>
 #include "gartic_client.h"
 #include "gartic_render.h"
+#include "gartic_assets.h"
 
 #ifndef GARTIC_DEFAULT_HOST
 #define GARTIC_DEFAULT_HOST "192.168.0.10"   // IP do seu servidor (a pessoa pode mudar na tela)
@@ -65,7 +66,7 @@ private:
     void RenderConnect(GRenderer& r); void RenderMenu(GRenderer& r); void RenderRooms(GRenderer& r);
     void RenderCreate(GRenderer& r); void RenderRoom(GRenderer& r);
     void RenderBackground(GRenderer& r, const char* title);
-    void Button(GRenderer& r, int x, int y, int w, int h, const char* text, bool sel);
+    void Button(GRenderer& r, int x, int y, int w, int h, const char* text, bool sel, int icon = -1);
     void ErrorBar(GRenderer& r);
 
     Screen m_screen;

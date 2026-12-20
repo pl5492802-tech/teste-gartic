@@ -10,21 +10,34 @@
 #endif
 
 // ---------------- cores ----------------
-static const unsigned C_BG    = 0xFF171A26;
-static const unsigned C_PANEL = 0xFF232839;
-static const unsigned C_PANEL2= 0xFF2D3348;
-static const unsigned C_TEXT  = 0xFFECEFF1;
-static const unsigned C_DIM   = 0xFF90A4AE;
-static const unsigned C_ACC   = 0xFF4FC3F7;
-static const unsigned C_SEL   = 0xFF3F51B5;
-static const unsigned C_OK    = 0xFF66BB6A;
-static const unsigned C_ERR   = 0xFFEF5350;
-static const unsigned C_GOLD  = 0xFFFFCA28;
+static unsigned C_BG    = 0xFF171A26;
+static unsigned C_PANEL = 0xFF232839;
+static unsigned C_PANEL2= 0xFF2D3348;
+static unsigned C_TEXT  = 0xFFECEFF1;
+static unsigned C_DIM   = 0xFF90A4AE;
+static unsigned C_ACC   = 0xFF4FC3F7;
+static unsigned C_SEL   = 0xFF3F51B5;
+static unsigned C_OK    = 0xFF66BB6A;
+static unsigned C_ERR   = 0xFFEF5350;
+static unsigned C_GOLD  = 0xFFFFCA28;
 
 static const unsigned kPalette[16] = {
     0xFFFFFFFF, 0xFF000000, 0xFFE53935, 0xFFFB8C00, 0xFFFDD835, 0xFF7CB342, 0xFF2E7D32, 0xFF00ACC1,
     0xFF1E88E5, 0xFF283593, 0xFF8E24AA, 0xFFF06292, 0xFF6D4C41, 0xFF757575, 0xFFBDBDBD, 0xFFFFCC80
 };
+
+static const unsigned C_BLUE_BORDER = 0xFF2F5BE0;
+static const unsigned C_CARD = 0xFFF7F8FF;
+
+static void SetTheme(bool light) {
+    if (light) {
+        C_BG = 0xFFF1F3FF; C_PANEL = 0xFFFFFFFF; C_PANEL2 = 0xFFE8ECFF; C_TEXT = 0xFF1B2A7A; C_DIM = 0xFF6874B8;
+        C_ACC = 0xFF2F6BFF; C_SEL = 0xFF1E88FF; C_OK = 0xFF16A765; C_ERR = 0xFFE5334A; C_GOLD = 0xFFE59500;
+    } else {
+        C_BG = 0xFF2A20C0; C_PANEL = 0xFF2A1FB5; C_PANEL2 = 0xFF2A1FB5; C_TEXT = 0xFFFFFFFF; C_DIM = 0xFFC4C6FF;
+        C_ACC = 0xFF8FD0FF; C_SEL = 0xFF1E88FF; C_OK = 0xFF4CE08A; C_ERR = 0xFFFF5470; C_GOLD = 0xFFFFD43B;
+    }
+}
 
 static std::string Trunc(const std::string& s, size_t n) { return s.size() <= n ? s : s.substr(0, n); }
 static float Dead(float v) { return fabsf(v) < 0.18f ? 0.0f : v; }
@@ -139,31 +152,34 @@ void GarticApp::OskUpdate() {
 }
 
 void GarticApp::OskRender(GRenderer& r) {
-    r.FillRect(0, 0, 1280, 720, 0xE0000000);
-    r.FillRect(240, 110, 800, 500, C_PANEL);
-    r.FillRect(240, 110, 800, 6, C_ACC);
-    r.Text(270, 136, m_oskTitle.c_str(), C_TEXT, 3);
-    r.FillRect(270, 190, 740, 56, 0xFF10131D);
+    SetTheme(true);
+    r.FillRect(0, 0, 1280, 720, 0xB8101040);
+    r.Panel(240, 106, 800, 510, 30, 4, C_BLUE_BORDER, C_CARD);
+    r.Text(270, 130, m_oskTitle.c_str(), C_TEXT, 3);
+    r.Panel(270, 178, 740, 64, 18, 3, 0xFF9DB1F5, 0xFFFFFFFF);
     std::string shown = m_oskText;
     if ((m_now / 400) % 2 == 0) shown += "_";
-    r.Text(284, 206, Trunc(shown, 36).c_str(), C_ACC, 3);
+    r.Text(290, 196, Trunc(shown, 36).c_str(), C_ACC, 3);
     for (int row = 0; row < 4; row++)
         for (int col = 0; col < 10; col++) {
-            int x = 280 + col * 72, y = 270 + row * 62;
+            int x = 280 + col * 72, y = 262 + row * 62;
             bool sel = (m_oskCy == row && m_oskCx == col);
-            r.FillRect(x, y, 66, 56, sel ? C_SEL : C_PANEL2);
+            if (sel) r.Panel(x, y, 66, 56, 14, 3, 0xFF0B4DB8, 0xFF1E88FF);
+            else r.Panel(x, y, 66, 56, 14, 2, 0xFFB8C6F5, 0xFFFFFFFF);
             char ch[2] = { kRows[row][col], 0 };
-            r.Text(x + 33 - r.TextWidth(ch, 3) / 2, y + 17, ch, C_TEXT, 3);
+            r.Text(x + 33 - r.TextWidth(ch, 3) / 2, y + 18, ch, sel ? 0xFFFFFFFF : C_TEXT, 3);
         }
     int bx = 280;
     int bw[4] = { 170, 170, 140, 200 };
     for (int i = 0; i < 4; i++) {
         bool sel = (m_oskCy == 4 && m_oskCx == i);
-        r.FillRect(bx, 270 + 4 * 62, bw[i], 56, sel ? C_SEL : C_PANEL2);
-        r.Text(bx + bw[i] / 2 - r.TextWidth(kBtns[i], 2) / 2, 270 + 4 * 62 + 20, kBtns[i], C_TEXT, 2);
+        int by = 262 + 4 * 62;
+        if (sel) r.Panel(bx, by, bw[i], 56, 14, 3, 0xFF0B4DB8, 0xFF1E88FF);
+        else r.Panel(bx, by, bw[i], 56, 14, 2, 0xFFB8C6F5, 0xFFFFFFFF);
+        r.Text(bx + bw[i] / 2 - r.TextWidth(kBtns[i], 2) / 2, by + 21, kBtns[i], sel ? 0xFFFFFFFF : C_TEXT, 2);
         bx += bw[i] + 8;
     }
-    r.Text(270, 584, "A: DIGITAR   X: APAGAR   Y: ESPACO   START: OK   B: CANCELAR", C_DIM, 2);
+    r.Text(270, 580, "A: DIGITAR  X: APAGAR  Y: ESPAÇO  START: OK  B: CANCELAR", C_DIM, 2);
 }
 
 // ---------------- Update ----------------
@@ -355,24 +371,62 @@ void GarticApp::UpdateRoom(const GInput& in) {
 }
 
 // ---------------- Render ----------------
-void GarticApp::RenderBackground(GRenderer& r, const char* title) {
-    r.FillRect(0, 0, 1280, 720, C_BG);
-    r.FillRect(0, 0, 1280, 84, C_PANEL);
-    r.FillRect(0, 84, 1280, 4, C_ACC);
-    r.Text(40, 22, "GARTIC 360", C_ACC, 5);
-    if (title) r.Text(1240 - r.TextWidth(title, 3), 32, title, C_TEXT, 3);
+static int FitScale(GRenderer& r, const char* s, int maxw, int want) {
+    for (int sc = want; sc > 1; sc--) if (r.TextWidth(s, sc) <= maxw) return sc;
+    return 1;
+}
+static int CapOf(int sc) { return sc >= 10 ? 68 : sc == 5 ? 34 : sc == 4 ? 27 : sc == 3 ? 20 : sc == 2 ? 14 : 7; }
+
+// cartao claro com cabecalho azul (jogadores, chat)
+static void Card(GRenderer& r, int x, int y, int w, int h, const char* title, int icon) {
+    r.Panel(x, y, w, h, 20, 3, C_BLUE_BORDER, 0xFFFFFFFF);
+    r.FillRoundRect(x, y, w, 50, 20, 0xFF2F6BFF);
+    r.FillRect(x, y + 30, w, 20, 0xFF2F6BFF);
+    r.FillGradV(x + 8, y + 5, w - 16, 20, 0x38FFFFFF, 0x00FFFFFF);
+    r.DrawIcon(icon, x + 16, y + 3, 44, 0xFFFFFFFF);
+    r.Text(x + 68, y + 14, title, 0xFFFFFFFF, 3);
 }
 
-void GarticApp::Button(GRenderer& r, int x, int y, int w, int h, const char* text, bool sel) {
-    r.FillRect(x, y, w, h, sel ? C_SEL : C_PANEL2);
-    if (sel) r.FillRect(x, y, 8, h, C_ACC);
-    r.Text(x + 28, y + h / 2 - 10, text, C_TEXT, 3);
+void GarticApp::RenderBackground(GRenderer& r, const char* title) {
+    SetTheme(false);
+    r.DrawBg(0);
+    r.DrawLogo(30, 4);
+    if (title) {
+        int tw = r.TextWidth(title, 3);
+        bool nick = (m_screen == SC_MENU);
+        int right = nick ? 1180 : 1240;
+        r.Text(right - tw, 31, title, 0xFFFFFFFF, 3);
+        if (nick) {   // avatar
+            r.FillCircle(1226, 42, 28, 0xFFFFFFFF);
+            r.FillCircle(1226, 42, 25, 0xFF1D1590);
+            r.FillCircle(1226, 34, 8, 0xFFFFFFFF);
+            r.FillRoundRect(1211, 46, 30, 16, 8, 0xFFFFFFFF);
+        }
+    }
+}
+
+void GarticApp::Button(GRenderer& r, int x, int y, int w, int h, const char* text, bool sel, int icon) {
+    if (sel) {
+        r.Panel(x - 3, y - 3, w + 6, h + 6, 24, 4, 0xFFFFFFFF, 0xFF1E88FF);
+        r.FillGradV(x + 4, y + 2, w - 8, h / 2 - 2, 0x30FFFFFF, 0x00FFFFFF);
+    } else {
+        r.Panel(x, y, w, h, 22, 3, 0xFF1A1285, 0xFF2A1FB5);
+    }
+    int avail = w - (icon >= 0 ? 150 : 70);
+    int sc = FitScale(r, text, avail, h >= 70 ? 4 : 3);
+    int ty = y + (h - CapOf(sc)) / 2;
+    if (icon >= 0) {
+        r.DrawIcon(icon, x + 28, y + (h - 44) / 2, 44, 0xFFFFFFFF);
+        r.Text(x + 28 + 44 + (w - 28 - 44 - r.TextWidth(text, sc)) / 2 - 10, ty, text, 0xFFFFFFFF, sc);
+    } else {
+        r.Text(x + 28, ty, text, 0xFFFFFFFF, sc);
+    }
 }
 
 void GarticApp::ErrorBar(GRenderer& r) {
     if (client.lastError.empty() || m_now - client.lastErrorMs > 4000) return;
-    r.FillRect(0, 676, 1280, 44, C_ERR);
-    r.Text(24, 688, Trunc(client.lastError, 70).c_str(), 0xFFFFFFFF, 3);
+    r.FillRoundRect(20, 668, 1240, 46, 23, 0xFFE5334A);
+    r.Text(48, 679, Trunc(client.lastError, 70).c_str(), 0xFFFFFFFF, 3);
 }
 
 void GarticApp::Render(GRenderer& r) {
@@ -390,44 +444,47 @@ void GarticApp::Render(GRenderer& r) {
 void GarticApp::RenderConnect(GRenderer& r) {
     RenderBackground(r, "CONECTAR");
     bool connecting = client.GetConn() == GarticClient::C_CONNECTING;
-    r.Text(200, 150, "ENDERECO DO SERVIDOR", C_DIM, 2);
-    Button(r, 200, 180, 880, 70, m_host.c_str(), m_sel == 0 && !connecting);
-    r.Text(200, 280, "SEU NOME", C_DIM, 2);
-    Button(r, 200, 310, 880, 70, m_nick.c_str(), m_sel == 1 && !connecting);
-    Button(r, 200, 420, 880, 80, connecting ? "CONECTANDO..." : "CONECTAR", m_sel == 2 || connecting);
+    r.Text(200, 138, "ENDEREÇO DO SERVIDOR", C_DIM, 2);
+    Button(r, 200, 170, 880, 76, m_host.c_str(), m_sel == 0 && !connecting);
+    r.Text(200, 276, "SEU NOME", C_DIM, 2);
+    Button(r, 200, 308, 880, 76, m_nick.c_str(), m_sel == 1 && !connecting);
+    Button(r, 200, 420, 880, 84, connecting ? "CONECTANDO..." : "CONECTAR", m_sel == 2 || connecting, ICON_WIFI);
     r.Text(200, 540, "CIMA/BAIXO: ESCOLHER    A: SELECIONAR", C_DIM, 2);
-    r.Text(200, 570, "USE O IP DO SERVIDOR (EX.: 203.0.113.10), NAO O NOME DO SITE", C_DIM, 2);
+    r.Text(200, 572, "USE O IP DO SERVIDOR (EX.: 203.0.113.10), NÃO O NOME DO SITE", C_DIM, 2);
 }
 
 void GarticApp::RenderMenu(GRenderer& r) {
     RenderBackground(r, client.myNick.c_str());
-    const char* items[5] = { "PARTIDA RAPIDA", "SALAS DISPONIVEIS", "CRIAR SALA", "ENTRAR COM CODIGO", "DESCONECTAR" };
-    for (int i = 0; i < 5; i++) Button(r, 340, 150 + i * 90, 600, 74, items[i], m_sel == i);
+    const char* items[5] = { "PARTIDA RÁPIDA", "SALAS DISPONÍVEIS", "CRIAR SALA", "ENTRAR COM CÓDIGO", "DESCONECTAR" };
+    const int icons[5] = { ICON_PLAY, ICON_PEOPLE, ICON_PLUS, ICON_ENTER, ICON_WIFI };
+    for (int i = 0; i < 5; i++) Button(r, 340, 140 + i * 90, 600, 76, items[i], m_sel == i, icons[i]);
     char buf[64]; snprintf(buf, sizeof(buf), "SALAS ABERTAS AGORA: %d", (int)client.rooms.size());
-    r.Text(340, 616, buf, C_DIM, 2);
+    r.FillRoundRect(409, 616, 462, 50, 25, 0xFF1D1590);
+    r.Text(640 - r.TextWidth(buf, 2) / 2, 632, buf, 0xFFFFFFFF, 2);
 }
 
 void GarticApp::RenderRooms(GRenderer& r) {
-    RenderBackground(r, "SALAS DISPONIVEIS");
+    RenderBackground(r, "SALAS DISPONÍVEIS");
     int n = (int)client.rooms.size();
     if (n == 0) {
-        r.Text(160, 200, "NENHUMA SALA ABERTA NO MOMENTO", C_TEXT, 3);
-        r.Text(160, 250, "CRIE UMA (Y) OU USE PARTIDA RAPIDA NO MENU", C_DIM, 2);
+        r.Text(160, 180, "NENHUMA SALA ABERTA NO MOMENTO", C_TEXT, 3);
+        r.Text(160, 226, "CRIE UMA (Y) OU USE PARTIDA RÁPIDA NO MENU", C_DIM, 2);
     }
     int first = m_sel >= 7 ? m_sel - 6 : 0;
     for (int i = first; i < n && i < first + 7; i++) {
         const GRoom& rm = client.rooms[i];
-        int y = 110 + (i - first) * 74;
+        int y = 112 + (i - first) * 74;
         bool sel = (i == m_sel);
-        r.FillRect(60, y, 1160, 64, sel ? C_SEL : C_PANEL2);
-        if (sel) r.FillRect(60, y, 8, 64, C_ACC);
-        r.Text(90, y + 20, Trunc(rm.name, 22).c_str(), C_TEXT, 3);
+        if (sel) r.Panel(57, y - 3, 1166, 70, 22, 4, 0xFFFFFFFF, 0xFF1E88FF);
+        else r.Panel(60, y, 1160, 64, 20, 3, 0xFF1A1285, 0xFF2A1FB5);
+        r.Text(90, y + 21, Trunc(rm.name, 22).c_str(), 0xFFFFFFFF, 3);
         char b[32]; snprintf(b, sizeof(b), "%d/%d", rm.cur, rm.max);
-        r.Text(700, y + 20, b, C_TEXT, 3);
-        if (rm.locked) r.Text(850, y + 20, "SENHA", C_GOLD, 3);
-        r.Text(1020, y + 20, rm.playing ? "EM JOGO" : "AGUARDANDO", rm.playing ? C_DIM : C_OK, 2);
+        r.DrawIcon(ICON_PEOPLE, 690, y + 10, 44, 0xFFFFFFFF);
+        r.Text(744, y + 21, b, 0xFFFFFFFF, 3);
+        if (rm.locked) r.Text(850, y + 21, "SENHA", 0xFFFFD43B, 3);
+        r.Text(1010, y + 25, rm.playing ? "EM JOGO" : "AGUARDANDO", rm.playing ? 0xFFC4C6FF : 0xFF7DF0A8, 2);
     }
-    r.Text(60, 656, "A: ENTRAR   X: ATUALIZAR   Y: CRIAR SALA   B: VOLTAR", C_DIM, 2);
+    r.Text(60, 650, "A: ENTRAR   X: ATUALIZAR   Y: CRIAR SALA   B: VOLTAR", C_DIM, 2);
 }
 
 void GarticApp::RenderCreate(GRenderer& r) {
@@ -435,33 +492,40 @@ void GarticApp::RenderCreate(GRenderer& r) {
     char b[64];
     std::string l0 = "NOME: " + Trunc(m_cName, 20);
     snprintf(b, sizeof(b), "JOGADORES: < %d >", m_cMax);
-    std::string l2 = std::string("TIPO: < ") + (m_cPrivate ? "PRIVADA (POR CODIGO)" : "PUBLICA") + " >";
-    std::string l3 = m_cPrivate ? "SENHA: (NAO PRECISA, USA CODIGO)" : (m_cPass.empty() ? "SENHA: NENHUMA" : "SENHA: " + m_cPass);
-    Button(r, 240, 130, 800, 70, l0.c_str(), m_sel == 0);
-    Button(r, 240, 215, 800, 70, b, m_sel == 1);
-    Button(r, 240, 300, 800, 70, l2.c_str(), m_sel == 2);
-    Button(r, 240, 385, 800, 70, l3.c_str(), m_sel == 3);
-    Button(r, 240, 490, 390, 80, "CRIAR", m_sel == 4);
-    Button(r, 650, 490, 390, 80, "VOLTAR", m_sel == 5);
-    r.Text(240, 600, m_cPrivate ? "SALA PRIVADA NAO APARECE NA LISTA. O CODIGO SERA MOSTRADO DENTRO DA SALA." : "SALA PUBLICA APARECE NA LISTA E COMECA SOZINHA COM 2+ JOGADORES.", C_DIM, 1 + 1);
+    std::string l2 = std::string("TIPO: < ") + (m_cPrivate ? "PRIVADA (POR CÓDIGO)" : "PÚBLICA") + " >";
+    std::string l3 = m_cPrivate ? "SENHA: (NÃO PRECISA, USA CÓDIGO)" : (m_cPass.empty() ? "SENHA: NENHUMA" : "SENHA: " + m_cPass);
+    Button(r, 240, 125, 800, 72, l0.c_str(), m_sel == 0);
+    Button(r, 240, 210, 800, 72, b, m_sel == 1);
+    Button(r, 240, 295, 800, 72, l2.c_str(), m_sel == 2);
+    Button(r, 240, 380, 800, 72, l3.c_str(), m_sel == 3);
+    Button(r, 240, 485, 390, 80, "CRIAR", m_sel == 4, ICON_PLUS);
+    Button(r, 650, 485, 390, 80, "VOLTAR", m_sel == 5);
+    r.Text(240, 596, m_cPrivate ? "SALA PRIVADA NÃO APARECE NA LISTA. O CÓDIGO SERÁ MOSTRADO DENTRO DA SALA." : "SALA PÚBLICA APARECE NA LISTA E COMEÇA SOZINHA COM 2+ JOGADORES.", C_DIM, 2);
 }
 
 void GarticApp::RenderRoom(GRenderer& r) {
-    r.FillRect(0, 0, 1280, 720, C_BG);
-    r.FillRect(0, 0, 1280, 70, C_PANEL);
-    r.Text(24, 12, Trunc(client.roomName, 26).c_str(), C_TEXT, 3);
-    if (!client.roomCode.empty()) {
-        std::string c = "CODIGO: " + client.roomCode;
-        r.Text(24, 42, c.c_str(), C_GOLD, 2);
-    } else r.Text(24, 42, client.isPrivate ? "PRIVADA" : "PUBLICA", C_DIM, 2);
+    SetTheme(true);
+    r.DrawBg(1);
+    // barra do topo
+    r.FillRect(0, 0, 1280, 70, 0xF2FFFFFF);
+    r.FillRect(0, 70, 1280, 6, 0xFF2F6BFF);
+    if (client.phase == GPH_LOBBY) r.DrawLogo(30, -2);
+    else {
+        r.Text(24, 10, Trunc(client.roomName, 26).c_str(), C_TEXT, 3);
+        if (!client.roomCode.empty()) {
+            std::string c = "CÓDIGO: " + client.roomCode;
+            r.Text(24, 40, c.c_str(), C_GOLD, 2);
+        } else r.Text(24, 40, client.isPrivate ? "PRIVADA" : "PÚBLICA", C_DIM, 2);
+    }
 
     GPhase ph = client.phase;
     char b[64];
     if (ph != GPH_LOBBY) {
         snprintf(b, sizeof(b), "%d", client.timeLeft < 0 ? 0 : client.timeLeft);
-        r.Text(640 - r.TextWidth(b, 5) / 2, 16, b, client.timeLeft <= 10 && ph == GPH_DRAW ? C_ERR : C_ACC, 5);
+        r.FillRoundRect(580, 6, 120, 60, 28, 0xFFE8ECFF);
+        r.Text(640 - r.TextWidth(b, 5) / 2, 18, b, client.timeLeft <= 10 && ph == GPH_DRAW ? C_ERR : C_ACC, 5);
         snprintf(b, sizeof(b), "RODADA %d/%d", client.round, client.totalRounds);
-        r.Text(1250 - r.TextWidth(b, 3), 26, b, C_TEXT, 3);
+        r.Text(1250 - r.TextWidth(b, 3), 24, b, C_TEXT, 3);
         int w = (ph == GPH_DRAW) ? (1280 * client.timeLeft / 80) : 0;
         r.FillRect(0, 70, 1280, 6, C_PANEL2);
         if (w > 0) r.FillRect(0, 70, w > 1280 ? 1280 : w, 6, client.timeLeft <= 10 ? C_ERR : C_OK);
@@ -471,19 +535,43 @@ void GarticApp::RenderRoom(GRenderer& r) {
 
     // ---- area esquerda ----
     if (ph == GPH_LOBBY) {
-        r.FillRect(30, 100, 640, 560, C_PANEL);
+        r.Panel(30, 92, 640, 568, 28, 4, C_BLUE_BORDER, C_CARD);
+        std::string nm = Trunc(client.roomName, 22);
+        r.Text(350 - r.TextWidth(nm.c_str(), 4) / 2, 108, nm.c_str(), C_TEXT, 4);
         if (!client.roomCode.empty()) {
-            r.Text(350 - r.TextWidth("CODIGO DA SALA", 3) / 2, 150, "CODIGO DA SALA", C_DIM, 3);
-            r.Text(350 - r.TextWidth(client.roomCode.c_str(), 10) / 2, 200, client.roomCode.c_str(), C_GOLD, 10);
-            r.Text(350 - r.TextWidth("PASSE ESTE CODIGO AOS AMIGOS", 2) / 2, 300, "PASSE ESTE CODIGO AOS AMIGOS", C_TEXT, 2);
+            std::string c = std::string("CÓDIGO: ");
+            int w1 = r.TextWidth(c.c_str(), 4), w2 = r.TextWidth(client.roomCode.c_str(), 5) + 6;
+            int x0 = 350 - (w1 + w2) / 2;
+            r.Text(x0, 150, c.c_str(), C_TEXT, 4);
+            r.TextOutlined(x0 + w1, 143, client.roomCode.c_str(), 0xFFFFC21A, 0xFF1B2A7A, 5, 2);
         } else {
-            r.Text(350 - r.TextWidth("SALA PUBLICA", 4) / 2, 190, "SALA PUBLICA", C_ACC, 4);
-            r.Text(350 - r.TextWidth("COMECA SOZINHA COM 2+ JOGADORES", 2) / 2, 260, "COMECA SOZINHA COM 2+ JOGADORES", C_TEXT, 2);
+            r.Text(350 - r.TextWidth("SALA PÚBLICA", 4) / 2, 150, "SALA PÚBLICA", C_ACC, 4);
         }
+        r.DrawIllustration(200, 215);
+        bool can = client.players.size() >= 2 && client.isHost;
         const char* st = client.players.size() < 2 ? "AGUARDANDO MAIS JOGADORES..." :
-                         (client.isHost ? "APERTE START PARA COMECAR" : "AGUARDANDO O INICIO...");
-        r.Text(350 - r.TextWidth(st, 3) / 2, 420, st, client.players.size() < 2 ? C_DIM : C_OK, 3);
-        r.Text(350 - r.TextWidth("A/Y: CONVERSAR    BACK: SAIR", 2) / 2, 600, "A/Y: CONVERSAR    BACK: SAIR", C_DIM, 2);
+                         (client.isHost ? "APERTE START PARA COMEÇAR" : "AGUARDANDO O INÍCIO...");
+        if (can) {
+            r.Panel(110, 400, 480, 88, 44, 4, 0xFFE59500, 0xFFFFC21A);
+            r.FillGradV(116, 404, 468, 40, 0x50FFFFFF, 0x00FFFFFF);
+            r.DrawIcon(ICON_PLAY, 130, 422, 44, 0xFF1B2A7A);
+            int sc = FitScale(r, st, 360, 3);
+            r.Text(190 + (380 - r.TextWidth(st, sc)) / 2, 444 - CapOf(sc) / 2, st, 0xFF1B2A7A, sc);
+        } else {
+            r.Panel(110, 400, 480, 88, 44, 4, 0xFFB8C6F5, 0xFFE8ECFF);
+            int sc = FitScale(r, st, 430, 3);
+            r.Text(350 - r.TextWidth(st, sc) / 2, 444 - CapOf(sc) / 2, st, C_DIM, sc);
+        }
+        if (client.roomCode.empty()) {
+            const char* t2 = "COMEÇA SOZINHA COM 2+ JOGADORES";
+            r.Text(350 - r.TextWidth(t2, 2) / 2, 506, t2, C_DIM, 2);
+        } else {
+            const char* t2 = "PASSE ESTE CÓDIGO AOS AMIGOS";
+            r.Text(350 - r.TextWidth(t2, 2) / 2, 506, t2, C_DIM, 2);
+        }
+        r.FillRoundRect(90, 590, 520, 52, 26, 0xFFE8ECFF);
+        const char* hint = "A/Y: CONVERSAR     BACK: SAIR";
+        r.Text(350 - r.TextWidth(hint, 2) / 2, 606, hint, C_TEXT, 2);
     } else {
         // dica / palavra
         if (ph == GPH_DRAW && !drawer) {
@@ -497,20 +585,20 @@ void GarticApp::RenderRoom(GRenderer& r) {
                 for (int k = 0; k < cnt; k++) {
                     int sx = x0 + k * slot;
                     if (hc[k] == '/') continue;                              // espaco entre palavras
-                    r.FillRect(sx + 3, 122, slot - 6, 4, C_DIM);             // sublinhado da casa
+                    r.FillRoundRect(sx + 3, 122, slot - 6, 4, 2, C_DIM);     // sublinhado da casa
                     if (hc[k] != '_') {
                         char one[2] = { hc[k], 0 };
-                        r.Text(sx + (slot - 5 * ls) / 2, 122 - 7 * ls - 4, one, C_GOLD, ls);
+                        r.Text(sx + (slot - r.TextWidth(one, ls)) / 2, 122 - CapOf(ls) - 4, one, C_GOLD, ls);
                     }
                 }
             }
         } else {
-            std::string top = (ph == GPH_DRAW) ? ("DESENHE: " + client.word) : std::string("PROXIMO DESENHISTA...");
+            std::string top = (ph == GPH_DRAW) ? (std::string("DESENHE: ") + client.word) : std::string("PRÓXIMO DESENHISTA...");
             int sc = r.TextWidth(top.c_str(), 3) <= 640 ? 3 : 2;
-            r.Text(350 - r.TextWidth(top.c_str(), sc) / 2, 96, top.c_str(), drawer ? C_GOLD : C_TEXT, sc);
+            r.Text(350 - r.TextWidth(top.c_str(), sc) / 2, 94, top.c_str(), drawer ? C_GOLD : C_TEXT, sc);
         }
 
-        r.FillRect(26, 130, 648, 488, C_PANEL2);
+        r.Panel(22, 126, 656, 496, 18, 3, C_BLUE_BORDER, 0xFFE8ECFF);
         r.Blit(30, 134, CW, CH, &m_canvas[0], 2);
 
         if (drawer) {   // cursor
@@ -519,29 +607,28 @@ void GarticApp::RenderRoom(GRenderer& r) {
             // paleta
             for (int i = 0; i < 16; i++) {
                 int x = 30 + i * 40;
-                if (i == m_color) r.FillRect(x - 3, 624, 38, 38, 0xFFFFFFFF);
-                r.FillRect(x, 627, 32, 32, kPalette[i]);
-                if (i == 0) r.FillRect(x + 1, 628, 30, 30, 0xFFEEEEEE);
+                if (i == m_color) r.FillRoundRect(x - 4, 623, 40, 40, 10, 0xFF2F6BFF);
+                r.FillRoundRect(x, 627, 32, 32, 8, kPalette[i]);
+                if (i == 0) r.FillRoundRect(x + 1, 628, 30, 30, 7, 0xFFEEEEEE);
             }
             r.Text(30, 668, "STICK MOVE  RT/A DESENHA  < > COR  LB/RB TAMANHO", C_DIM, 2);
             snprintf(b, sizeof(b), "X BORRACHA  Y LIMPA  BACK SAIR   PINCEL %d", m_size + 1);
-            r.Text(30, 690, b, C_DIM, 2);
+            r.Text(30, 692, b, C_DIM, 2);
         } else {
-            r.Text(30, 636, "A/Y: DIGITAR PALPITE", C_ACC, 2);
-            r.Text(30, 664, "BACK: SAIR DA SALA", C_DIM, 2);
+            r.Text(30, 640, "A/Y: DIGITAR PALPITE", C_ACC, 2);
+            r.Text(30, 668, "BACK: SAIR DA SALA", C_DIM, 2);
         }
 
         // avisos sobre o canvas
         if (m_overlayKind == 1) {
-            r.FillRect(100, 304, 500, 130, 0xE0101010);
-            r.Text(350 - r.TextWidth(m_overlayText.c_str(), 3) / 2, 334, Trunc(m_overlayText, 24).c_str(), C_GOLD, 3);
-            r.Text(350 - r.TextWidth(m_overlayText2.c_str(), 2) / 2, 384, Trunc(m_overlayText2, 36).c_str(), C_TEXT, 2);
+            r.FillRoundRect(100, 304, 500, 130, 26, 0xE61B2A7A);
+            r.Text(350 - r.TextWidth(m_overlayText.c_str(), 3) / 2, 332, Trunc(m_overlayText, 24).c_str(), 0xFFFFD43B, 3);
+            r.Text(350 - r.TextWidth(m_overlayText2.c_str(), 2) / 2, 380, Trunc(m_overlayText2, 36).c_str(), 0xFFFFFFFF, 2);
         }
     }
 
     // ---- direita: jogadores ----
-    r.FillRect(700, 90, 550, 250, C_PANEL);
-    r.Text(716, 98, "JOGADORES", C_DIM, 2);
+    Card(r, 700, 90, 550, 250, "JOGADORES", ICON_PEOPLE_H);
     int n = (int)client.players.size();
     std::vector<int> idx;
     for (int i = 0; i < n; i++) idx.push_back(i);
@@ -549,40 +636,48 @@ void GarticApp::RenderRoom(GRenderer& r) {
         if (client.players[idx[j]].score > client.players[idx[i]].score) std::swap(idx[i], idx[j]);
     for (int k = 0; k < n && k < 8; k++) {
         const GPlayer& p = client.players[idx[k]];
-        int y = 122 + k * 26;
+        int y = 152 + k * 23;
         bool me = (p.id == client.myId);
-        std::string name = Trunc(p.nick, 12);
-        if (p.host) name += " *";
-        r.Text(716, y, name.c_str(), me ? C_ACC : C_TEXT, 2);
-        if (p.drawing) r.Text(930, y, "DESENHA", C_GOLD, 2);
+        if (k > 0) r.FillRect(716, y - 4, 518, 1, 0xFFD8DEFA);
+        if (p.host) r.DrawCrown(724, y - 1, 30);
+        r.Text(768, y, Trunc(p.nick, 12).c_str(), me ? C_ACC : C_TEXT, 2);
+        if (p.drawing) {
+            r.FillRoundRect(930, y - 3, 110, 21, 10, 0xFFFFE08A);
+            r.Text(985 - r.TextWidth("DESENHA", 1) / 2 - 8, y, "DESENHA", 0xFF8A5A00, 1 + (r.TextWidth("DESENHA", 2) <= 100 ? 1 : 0));
+        }
         snprintf(b, sizeof(b), "%d", p.score);
         r.Text(1230 - r.TextWidth(b, 2), y, b, C_TEXT, 2);
     }
     // ---- direita: chat ----
-    r.FillRect(700, 350, 550, 310, C_PANEL);
-    r.Text(716, 358, "CHAT", C_DIM, 2);
-    int lines = 11, start = (int)client.chat.size() > lines ? (int)client.chat.size() - lines : 0;
+    Card(r, 700, 350, 550, 310, "CHAT", ICON_CHAT_H);
+    int lines = 8, start = (int)client.chat.size() > lines ? (int)client.chat.size() - lines : 0;
     for (int i = start; i < (int)client.chat.size(); i++) {
         const GChat& c = client.chat[i];
-        int y = 384 + (i - start) * 24;
+        int y = 412 + (i - start) * 24;
         std::string line; unsigned col = C_TEXT;
         if (c.kind == 1) { line = c.text; col = C_DIM; }
         else if (c.kind == 2) { line = c.nick + " " + c.text; col = C_OK; }
         else if (c.kind == 3) { line = c.text; col = C_GOLD; }
         else line = c.nick + ": " + c.text;
-        r.Text(716, y, Trunc(line, 40).c_str(), col, 2);
+        r.Text(716, y, Trunc(line, 38).c_str(), col, 2);
     }
+    r.Panel(714, 612, 458, 38, 19, 2, 0xFFB8C6F5, 0xFFF1F3FF);
+    r.Text(734, 620, "A/Y: DIGITE UMA MENSAGEM...", 0xFF9AA6D8, 2);
+    r.FillCircle(1210, 631, 21, 0xFF2F6BFF);
+    r.DrawIcon(ICON_SEND, 1192, 613, 36, 0xFFFFFFFF);
 
     if (m_overlayKind == 2) {
-        r.FillRect(280, 180, 720, 380, 0xF0101010);
-        r.FillRect(280, 180, 720, 6, C_GOLD);
-        r.Text(640 - r.TextWidth("FIM DE JOGO", 5) / 2, 206, "FIM DE JOGO", C_GOLD, 5);
+        r.FillRect(0, 0, 1280, 720, 0xA0101040);
+        r.Panel(280, 140, 720, 440, 30, 4, C_BLUE_BORDER, C_CARD);
+        r.TextOutlined(640 - r.TextWidth("FIM DE JOGO", 5) / 2, 172, "FIM DE JOGO", 0xFFFFC21A, 0xFF1B2A7A, 5, 2);
         for (int k = 0; k < n && k < 5; k++) {
             const GPlayer& p = client.players[idx[k]];
             char l[64]; snprintf(l, sizeof(l), "%d. %s", k + 1, Trunc(p.nick, 12).c_str());
-            r.Text(340, 290 + k * 48, l, k == 0 ? C_GOLD : C_TEXT, 3);
+            unsigned col = k == 0 ? C_GOLD : C_TEXT;
+            if (k == 0) r.DrawCrown(308, 268 + k * 56 + 2, 44);
+            r.Text(k == 0 ? 365 : 340, 268 + k * 56, l, col, 3);
             snprintf(l, sizeof(l), "%d", p.score);
-            r.Text(940 - r.TextWidth(l, 3), 290 + k * 48, l, k == 0 ? C_GOLD : C_TEXT, 3);
+            r.Text(960 - r.TextWidth(l, 3), 268 + k * 56, l, col, 3);
         }
     }
 }
