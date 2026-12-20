@@ -73,7 +73,6 @@ static const TrPair kTrExact[] = {
     { "ESPACO", "ESPACIO" },
     { "ESQUERDA/DIREITA: MUDAR    A: PRÓXIMO    B: VOLTAR", "IZQUIERDA/DERECHA: CAMBIAR    A: SIGUIENTE    B: VOLVER" },
     { "FIM DE JOGO", "FIN DEL JUEGO" },
-    { "IP DO SERVIDOR", "IP DEL SERVIDOR" },
     { "JOGADORES", "JUGADORES" },
     { "MENSAGEM", "MENSAJE" },
     { "NENHUMA SALA ABERTA NO MOMENTO", "NINGUNA SALA ABIERTA EN ESTE MOMENTO" },
@@ -116,7 +115,11 @@ static const TrPair kTrExact[] = {
     { "Conexao perdida", "Conexión perdida" },
     { "Dados invalidos do servidor", "Datos inválidos del servidor" },
     { "Falha ao conectar no servidor", "Error al conectar con el servidor" },
-    { "Nao foi possivel conectar (use o IP do servidor)", "No se pudo conectar (usa la IP del servidor)" },
+    { "Nao foi possivel conectar (confira o endereco do servidor)", "No se pudo conectar (revisa la dirección del servidor)" },
+    { "TOQUE EM CONECTAR PARA ENTRAR. O SERVIDOR JÁ VEM PREENCHIDO.", "PULSA CONECTAR PARA ENTRAR. EL SERVIDOR YA VIENE PUESTO." },
+    { "NOME OU IP DO SERVIDOR", "NOMBRE O IP DEL SERVIDOR" },
+    { "SÓ MUDE O SERVIDOR SE QUISER JOGAR EM OUTRO. EX.: GARTIC.DUCKDNS.ORG", "CAMBIA EL SERVIDOR SOLO SI QUIERES JUGAR EN OTRO. EJ.: GARTIC.DUCKDNS.ORG" },
+    { "SERVIDOR", "SERVIDOR" },
     { 0, 0 }
 };
 // troca so o comeco do texto
@@ -142,6 +145,14 @@ static const TrPair kTrTail[] = {
     { 0, 0 }
 };
 static bool StartsWith(const std::string& s, const char* p) { size_t n = strlen(p); return s.size() >= n && s.compare(0, n, p) == 0; }
+
+static const char* kThemeId[9] = { "todos", "animais", "comida", "objetos", "natureza", "esportes", "fantasia", "transportes", "profissoes" };
+static const char* kThemePt[9] = { "TODOS", "ANIMAIS", "COMIDA", "OBJETOS", "NATUREZA", "ESPORTES", "FANTASIA", "TRANSPORTES", "PROFISSÕES" };
+static const char* kThemeEs[9] = { "TODOS", "ANIMALES", "COMIDA", "OBJETOS", "NATURALEZA", "DEPORTES", "FANTASÍA", "TRANSPORTES", "PROFESIONES" };
+static std::string ThemeLabel(const std::string& id) {
+    for (int i = 0; i < 9; i++) if (id == kThemeId[i]) return g_lang ? kThemeEs[i] : kThemePt[i];
+    return "TODOS";
+}
 
 static std::string Tr(const char* in) {
     if (g_lang == 0) return in;
@@ -197,7 +208,7 @@ GarticApp::GarticApp()
       m_screen(SC_CONNECT), m_sel(2), m_host(GARTIC_DEFAULT_HOST), m_nick("Jogador"), m_port(GARTIC_DEFAULT_PORT),
       m_lastRoomsReq(0),
       m_setSpeed(2), m_setDead(2), m_setBrush(2), m_setColor(1), m_setLang(0), m_setHints(true),
-      m_cMax(8), m_cPrivate(false),
+      m_cTheme(0), m_cMax(8), m_cPrivate(false),
       m_curX(500), m_curY(500), m_color(1), m_size(2), m_penDown(false), m_penValid(false),
       m_penX(0), m_penY(0), m_penSendMs(0), m_canvasDirty(true), m_overlayKind(0), m_overlayUntil(0)
 {
@@ -404,10 +415,15 @@ void GarticApp::Update(const GInput& in) {
 void GarticApp::UpdateConnect() {
     bool connecting = client.GetConn() == GarticClient::C_CONNECTING;
     if (connecting) { if (pB) client.Disconnect(); return; }
-    if (nUp)   m_sel = (m_sel + 2) % 3;
-    if (nDown) m_sel = (m_sel + 1) % 3;
+    // ordem na tela: nome (1), conectar (2), servidor (0)
+    if (nUp || nDown) {
+        static const int order[3] = { 1, 2, 0 };
+        int p = 0; for (int i = 0; i < 3; i++) if (order[i] == m_sel) p = i;
+        p = nDown ? (p + 1) % 3 : (p + 2) % 3;
+        m_sel = order[p];
+    }
     if (pA) {
-        if (m_sel == 0) OskOpen(P_IP, "IP DO SERVIDOR", m_host, 15);
+        if (m_sel == 0) OskOpen(P_IP, "NOME OU IP DO SERVIDOR", m_host, 40);
         else if (m_sel == 1) OskOpen(P_NICK, "SEU NOME (ATE 12 LETRAS)", m_nick, 12);
         else client.Connect(m_host.c_str(), m_port, m_nick.c_str());
     }
@@ -468,22 +484,24 @@ void GarticApp::UpdateRooms() {
 }
 
 void GarticApp::UpdateCreate() {
-    if (nUp)   m_sel = (m_sel + 5) % 6;
-    if (nDown) m_sel = (m_sel + 1) % 6;
+    if (nUp)   m_sel = (m_sel + 6) % 7;
+    if (nDown) m_sel = (m_sel + 1) % 7;
     if (pB) { m_screen = SC_MENU; m_sel = 2; return; }
     if (m_sel == 1) {
         if (nLeft && m_cMax > 2) m_cMax--;
         if (nRight && m_cMax < 12) m_cMax++;
     }
     if (m_sel == 2 && (nLeft || nRight)) m_cPrivate = !m_cPrivate;
+    if (m_sel == 3) { if (nLeft) m_cTheme = (m_cTheme + 8) % 9; if (nRight) m_cTheme = (m_cTheme + 1) % 9; }
     if (!pA) return;
     switch (m_sel) {
     case 0: OskOpen(P_ROOMNAME, "NOME DA SALA", m_cName, 20); break;
     case 1: m_cMax = (m_cMax >= 12) ? 2 : m_cMax + 1; break;
     case 2: m_cPrivate = !m_cPrivate; break;
-    case 3: if (!m_cPrivate) OskOpen(P_ROOMPASS, "SENHA (VAZIO = SEM SENHA)", m_cPass, 12); break;
-    case 4: client.CreateRoom(m_cName, m_cMax, m_cPrivate, m_cPrivate ? std::string() : m_cPass, m_setLang ? "es" : "pt"); break;
-    case 5: m_screen = SC_MENU; m_sel = 2; break;
+    case 3: m_cTheme = (m_cTheme + 1) % 9; break;
+    case 4: if (!m_cPrivate) OskOpen(P_ROOMPASS, "SENHA (VAZIO = SEM SENHA)", m_cPass, 12); break;
+    case 5: client.CreateRoom(m_cName, m_cMax, m_cPrivate, m_cPrivate ? std::string() : m_cPass, m_setLang ? "es" : "pt", kThemeId[m_cTheme]); break;
+    case 6: m_screen = SC_MENU; m_sel = 2; break;
     }
 }
 
@@ -621,19 +639,21 @@ void GarticApp::RenderAll(GRenderer& r) {
 void GarticApp::RenderConnect(GRenderer& r) {
     RenderBackground(r, "CONECTAR");
     bool connecting = client.GetConn() == GarticClient::C_CONNECTING;
-    r.Text(200, 138, "ENDEREÇO DO SERVIDOR", C_DIM, 2);
-    Button(r, 200, 170, 880, 76, m_host.c_str(), m_sel == 0 && !connecting);
-    r.Text(200, 276, "SEU NOME", C_DIM, 2);
-    Button(r, 200, 308, 880, 76, m_nick.c_str(), m_sel == 1 && !connecting);
-    Button(r, 200, 420, 880, 84, connecting ? "CONECTANDO..." : "CONECTAR", m_sel == 2 || connecting, ICON_WIFI);
-    r.Text(200, 540, "CIMA/BAIXO: ESCOLHER    A: SELECIONAR", C_DIM, 2);
-    r.Text(200, 572, "USE O IP DO SERVIDOR (EX.: 203.0.113.10), NÃO O NOME DO SITE", C_DIM, 2);
+    r.Text(200, 150, "SEU NOME", C_DIM, 2);
+    Button(r, 200, 182, 880, 80, m_nick.c_str(), m_sel == 1 && !connecting);
+    Button(r, 200, 304, 880, 96, connecting ? "CONECTANDO..." : "CONECTAR", m_sel == 2 || connecting, ICON_WIFI);
+    r.Text(200, 440, "SERVIDOR", C_DIM, 2);
+    std::string sv = "SERVIDOR: " + Trunc(m_host, 34);
+    Button(r, 200, 470, 880, 60, sv.c_str(), m_sel == 0 && !connecting);
+    r.Text(200, 552, "TOQUE EM CONECTAR PARA ENTRAR. O SERVIDOR JÁ VEM PREENCHIDO.", C_DIM, 2);
+    r.Text(200, 584, "SÓ MUDE O SERVIDOR SE QUISER JOGAR EM OUTRO. EX.: GARTIC.DUCKDNS.ORG", C_DIM, 2);
+    r.Text(200, 616, "CIMA/BAIXO: ESCOLHER    A: SELECIONAR", C_DIM, 2);
 }
 
 void GarticApp::RenderMenu(GRenderer& r) {
     RenderBackground(r, client.myNick.c_str());
     const char* items[6] = { "PARTIDA RÁPIDA", "SALAS DISPONÍVEIS", "CRIAR SALA", "ENTRAR COM CÓDIGO", "CONFIGURAÇÕES", "DESCONECTAR" };
-    const int icons[6] = { ICON_PLAY, ICON_PEOPLE, ICON_PLUS, ICON_ENTER, -1, ICON_WIFI };
+    const int icons[6] = { ICON_PLAY, ICON_PEOPLE, ICON_PLUS, ICON_ENTER, ICON_GEAR, ICON_WIFI };
     for (int i = 0; i < 6; i++) Button(r, 340, 112 + i * 76, 600, 66, items[i], m_sel == i, icons[i]);
     char buf[64]; snprintf(buf, sizeof(buf), "SALAS ABERTAS AGORA: %d", (int)client.rooms.size());
     r.FillRoundRect(409, 618, 462, 46, 23, 0xFF1D1590);
@@ -693,14 +713,16 @@ void GarticApp::RenderCreate(GRenderer& r) {
     std::string l0 = "NOME: " + Trunc(m_cName, 20);
     snprintf(b, sizeof(b), "JOGADORES: < %d >", m_cMax);
     std::string l2 = std::string("TIPO: < ") + (m_cPrivate ? "PRIVADA (POR CÓDIGO)" : "PÚBLICA") + " >";
-    std::string l3 = m_cPrivate ? "SENHA: (NÃO PRECISA, USA CÓDIGO)" : (m_cPass.empty() ? "SENHA: NENHUMA" : "SENHA: " + m_cPass);
-    Button(r, 240, 125, 800, 72, l0.c_str(), m_sel == 0);
-    Button(r, 240, 210, 800, 72, b, m_sel == 1);
-    Button(r, 240, 295, 800, 72, l2.c_str(), m_sel == 2);
-    Button(r, 240, 380, 800, 72, l3.c_str(), m_sel == 3);
-    Button(r, 240, 485, 390, 80, "CRIAR", m_sel == 4, ICON_PLUS);
-    Button(r, 650, 485, 390, 80, "VOLTAR", m_sel == 5);
-    r.Text(240, 596, m_cPrivate ? "SALA PRIVADA NÃO APARECE NA LISTA. O CÓDIGO SERÁ MOSTRADO DENTRO DA SALA." : "SALA PÚBLICA APARECE NA LISTA E COMEÇA SOZINHA COM 2+ JOGADORES.", C_DIM, 2);
+    std::string l3 = "TEMA: < " + ThemeLabel(kThemeId[m_cTheme]) + " >";
+    std::string l4 = m_cPrivate ? "SENHA: (NÃO PRECISA, USA CÓDIGO)" : (m_cPass.empty() ? "SENHA: NENHUMA" : "SENHA: " + m_cPass);
+    Button(r, 240, 108, 800, 64, l0.c_str(), m_sel == 0);
+    Button(r, 240, 182, 800, 64, b, m_sel == 1);
+    Button(r, 240, 256, 800, 64, l2.c_str(), m_sel == 2);
+    Button(r, 240, 330, 800, 64, l3.c_str(), m_sel == 3);
+    Button(r, 240, 404, 800, 64, l4.c_str(), m_sel == 4);
+    Button(r, 240, 500, 390, 76, "CRIAR", m_sel == 5, ICON_PLUS);
+    Button(r, 650, 500, 390, 76, "VOLTAR", m_sel == 6);
+    r.Text(240, 600, m_cPrivate ? "SALA PRIVADA NÃO APARECE NA LISTA. O CÓDIGO SERÁ MOSTRADO DENTRO DA SALA." : "SALA PÚBLICA APARECE NA LISTA E COMEÇA SOZINHA COM 2+ JOGADORES.", C_DIM, 2);
 }
 
 void GarticApp::RenderRoom(GRenderer& r) {
@@ -716,6 +738,8 @@ void GarticApp::RenderRoom(GRenderer& r) {
             std::string c = "CÓDIGO: " + client.roomCode;
             r.Text(24, 40, c.c_str(), C_GOLD, 2);
         } else r.Text(24, 40, client.isPrivate ? "PRIVADA" : "PÚBLICA", C_DIM, 2);
+        { std::string tl = "TEMA: " + ThemeLabel(client.roomTheme.empty() ? "todos" : client.roomTheme);
+          r.Text(250, 40, tl.c_str(), C_ACC, 2); }
     }
 
     GPhase ph = client.phase;
@@ -747,6 +771,8 @@ void GarticApp::RenderRoom(GRenderer& r) {
         } else {
             r.Text(350 - r.TextWidth("SALA PÚBLICA", 4) / 2, 150, "SALA PÚBLICA", C_ACC, 4);
         }
+        { std::string tl = "TEMA: " + ThemeLabel(client.roomTheme.empty() ? "todos" : client.roomTheme);
+          r.Text(350 - r.TextWidth(tl.c_str(), 2) / 2, 192, tl.c_str(), C_ACC, 2); }
         r.DrawIllustration(200, 215);
         bool can = client.players.size() >= 2 && client.isHost;
         const char* st = client.players.size() < 2 ? "AGUARDANDO MAIS JOGADORES..." :

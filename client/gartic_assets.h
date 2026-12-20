@@ -19,4 +19,4 @@ extern const unsigned int kCrown[];
 extern const int kIllW, kIllH;
 extern const unsigned int kIll[];
 
-enum { ICON_PLAY, ICON_PEOPLE, ICON_PLUS, ICON_ENTER, ICON_WIFI, ICON_PEOPLE_H, ICON_CHAT_H, ICON_SEND };
+enum { ICON_PLAY, ICON_PEOPLE, ICON_PLUS, ICON_ENTER, ICON_WIFI, ICON_PEOPLE_H, ICON_CHAT_H, ICON_SEND, ICON_GEAR };

@@ -45,7 +45,7 @@ void GarticClient::ResetRoom() {
 bool GarticClient::Connect(const char* host, int port, const char* nick) {
     Disconnect();
     m_nick = nick ? nick : "Jogador";
-    if (!m_sock.Begin(host, port)) { SetError("Nao foi possivel conectar (use o IP do servidor)"); return false; }
+    if (!m_sock.Begin(host, port)) { SetError("Nao foi possivel conectar (confira o endereco do servidor)"); return false; }
     m_conn = C_CONNECTING; m_hello = false; m_inbuf.clear();
     return true;
 }
@@ -115,7 +115,7 @@ void GarticClient::HandleLine(const std::string& line) {
     else if (c == "ROOMLIST") { m_tmpRooms.clear(); }
     else if (c == "ROOM") {
         GRoom r; r.id = Str(f, 1); r.name = Str(f, 2); r.cur = ToInt(f, 3); r.max = ToInt(f, 4);
-        r.locked = ToInt(f, 5) != 0; r.playing = ToInt(f, 6) != 0; r.lang = Str(f, 7);
+        r.locked = ToInt(f, 5) != 0; r.playing = ToInt(f, 6) != 0; r.lang = Str(f, 7); r.theme = Str(f, 8);
         m_tmpRooms.push_back(r);
     }
     else if (c == "ROOMEND") { rooms = m_tmpRooms; roomsUpdated = true; }
@@ -124,6 +124,7 @@ void GarticClient::HandleLine(const std::string& line) {
         inRoom = true; roomId = Str(f, 1); roomName = Str(f, 2);
         roomCode = Str(f, 3); if (roomCode == "-") roomCode.clear();
         isHost = ToInt(f, 4) != 0; isPrivate = ToInt(f, 5) != 0;
+        roomLang = Str(f, 6); roomTheme = Str(f, 7);
     }
     else if (c == "LEFT") { ResetRoom(); }
     else if (c == "HOST") { isHost = true; AddChat(1, "", "Voce agora e o dono da sala"); }
@@ -165,12 +166,12 @@ void GarticClient::HandleLine(const std::string& line) {
 
 // ---------------- acoes ----------------
 void GarticClient::RefreshRooms() { if (m_conn == C_ONLINE) SendLine("LIST"); }
-void GarticClient::CreateRoom(const std::string& name, int maxPlayers, bool priv, const std::string& pass, const char* lang) {
+void GarticClient::CreateRoom(const std::string& name, int maxPlayers, bool priv, const std::string& pass, const char* lang, const char* theme) {
     if (m_conn != C_ONLINE) return;
     std::vector<std::string> f;
     f.push_back("CREATE"); f.push_back(name.empty() ? std::string("Sala") : name);
     f.push_back(GarticInt(maxPlayers)); f.push_back(priv ? "1" : "0"); f.push_back(pass.empty() ? std::string("-") : pass);
-    f.push_back(lang ? lang : "pt");
+    f.push_back(lang ? lang : "pt"); f.push_back(theme ? theme : "todos");
     SendFields(f);
 }
 void GarticClient::JoinRoom(const std::string& id, const std::string& pass) {

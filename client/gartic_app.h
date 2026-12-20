@@ -78,6 +78,7 @@ private:
 
     // configuracoes (valem ate fechar o jogo)
     int m_setSpeed, m_setDead, m_setBrush, m_setColor, m_setLang; bool m_setHints;
+    int m_cTheme;
 
     // criar sala
     std::string m_cName, m_cPass; int m_cMax; bool m_cPrivate;

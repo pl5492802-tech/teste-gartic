@@ -41,6 +41,7 @@
   #include <netinet/in.h>
   #include <netinet/tcp.h>
   #include <arpa/inet.h>
+  #include <netdb.h>
   #include <unistd.h>
   #include <fcntl.h>
   #include <errno.h>
@@ -64,16 +65,36 @@ void GarticSocket::Close() {
     m_out.clear();
 }
 
+
+// Aceita IP em texto (203.0.113.10) ou nome (meujogo.duckdns.org). Nome usa o DNS do console.
+static bool ResolveHost(const char* host, unsigned long& ip) {
+    if (!host || !*host) return false;
+#if defined(_XBOX) || defined(_WIN32)
+    ip = inet_addr(host);
+    if (ip != 0xFFFFFFFFul && ip != 0) return true;
+  #if defined(_WIN32) && !defined(_XBOX)
+    { hostent* he = gethostbyname(host); if (he && he->h_addrtype == AF_INET && he->h_addr_list[0]) { memcpy(&ip, he->h_addr_list[0], 4); return ip != 0; } }
+  #endif
+    return false;
+#else
+    { struct in_addr ia; if (inet_pton(AF_INET, host, &ia) == 1) { ip = ia.s_addr; return ip != 0; } }
+    struct addrinfo hints; memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_INET; hints.ai_socktype = SOCK_STREAM;
+    struct addrinfo* res = 0;
+    if (getaddrinfo(host, 0, &hints, &res) != 0 || !res) return false;
+    bool ok = false;
+    for (struct addrinfo* p = res; p; p = p->ai_next)
+        if (p->ai_family == AF_INET && p->ai_addr) { ip = ((struct sockaddr_in*)p->ai_addr)->sin_addr.s_addr; ok = (ip != 0); break; }
+    freeaddrinfo(res);
+    return ok;
+#endif
+}
+
 bool GarticSocket::Begin(const char* host, int port) {
     Close();
     NetInitOnce();
     unsigned long ip = 0;
-#if defined(_XBOX) || defined(_WIN32)
-    ip = inet_addr(host);
-#else
-    { struct in_addr ia; if (inet_pton(AF_INET, host, &ia) != 1) return false; ip = ia.s_addr; }   // xsdk nao tem inet_addr
-#endif
-    if (ip == 0xFFFFFFFFul || ip == 0) return false;      // so aceita IP em texto
+    if (!ResolveHost(host, ip)) return false;
     int s = (int)socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (s == (int)G_INVALID) return false;
     SetNonBlocking(s);
