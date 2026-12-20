@@ -42,7 +42,7 @@ public:
     int CanvasInkPixels() const { int n = 0; for (size_t i = 0; i < m_canvas.size(); i++) if (m_canvas[i] != 0xFFFFFFFFu) n++; return n; }
 
 private:
-    enum Screen { SC_CONNECT, SC_MENU, SC_ROOMS, SC_CREATE, SC_ROOM };
+    enum Screen { SC_CONNECT, SC_MENU, SC_ROOMS, SC_CREATE, SC_ROOM, SC_SETTINGS };
     enum OskPurpose { P_NONE, P_IP, P_NICK, P_ROOMNAME, P_ROOMPASS, P_JOINPASS, P_CODE, P_GUESS };
     struct Rep { unsigned next; bool held; Rep() : next(0), held(false) {} };
 
@@ -62,9 +62,10 @@ private:
     int m_oskMax, m_oskCx, m_oskCy;
 
     // telas
-    void UpdateConnect(); void UpdateMenu(); void UpdateRooms(); void UpdateCreate(); void UpdateRoom(const GInput& in);
-    void RenderConnect(GRenderer& r); void RenderMenu(GRenderer& r); void RenderRooms(GRenderer& r);
+    void UpdateConnect(); void UpdateSettings(); void UpdateMenu(); void UpdateRooms(); void UpdateCreate(); void UpdateRoom(const GInput& in);
+    void RenderConnect(GRenderer& r); void RenderSettings(GRenderer& r); void RenderMenu(GRenderer& r); void RenderRooms(GRenderer& r);
     void RenderCreate(GRenderer& r); void RenderRoom(GRenderer& r);
+    void RenderAll(GRenderer& r);
     void RenderBackground(GRenderer& r, const char* title);
     void Button(GRenderer& r, int x, int y, int w, int h, const char* text, bool sel, int icon = -1);
     void ErrorBar(GRenderer& r);
@@ -74,6 +75,9 @@ private:
     std::string m_host, m_nick, m_pendingJoinId;
     int m_port;
     unsigned m_lastRoomsReq;
+
+    // configuracoes (valem ate fechar o jogo)
+    int m_setSpeed, m_setDead, m_setBrush, m_setColor, m_setLang; bool m_setHints;
 
     // criar sala
     std::string m_cName, m_cPass; int m_cMax; bool m_cPrivate;

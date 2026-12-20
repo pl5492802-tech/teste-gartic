@@ -4,7 +4,7 @@
 #include <vector>
 #include "gartic_net.h"
 
-struct GRoom   { std::string id, name; int cur, max; bool locked, playing; };
+struct GRoom   { std::string id, name; int cur, max; bool locked, playing; std::string lang; };
 struct GPlayer { std::string id, nick; int score; bool drawing, host; };
 struct GStroke { int x1, y1, x2, y2, color, size; };   // coordenadas 0..1000
 struct GChat   { int kind; std::string nick, text; };   // kind: 0 chat, 1 sistema, 2 acerto, 3 aviso
@@ -25,10 +25,10 @@ public:
 
     // ---- acoes ----
     void RefreshRooms();
-    void CreateRoom(const std::string& name, int maxPlayers, bool isPrivate, const std::string& password);
+    void CreateRoom(const std::string& name, int maxPlayers, bool isPrivate, const std::string& password, const char* lang = "pt");
     void JoinRoom(const std::string& id, const std::string& password);
     void JoinCode(const std::string& code);
-    void QuickMatch();
+    void QuickMatch(const char* lang = "pt");
     void LeaveRoom();
     void StartGame();                   // so o dono
     void SendStroke(const GStroke& s);  // so o desenhista

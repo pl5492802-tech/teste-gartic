@@ -39,8 +39,153 @@ static void SetTheme(bool light) {
     }
 }
 
+
+// ---------------- idioma ----------------
+static int g_lang = 0;   // 0 = portugues, 1 = espanhol
+
+struct TrPair { const char* pt; const char* es; };
+static const TrPair kTrExact[] = {
+    { "A/Y: CONVERSAR     BACK: SAIR", "A/Y: CHARLAR     BACK: SALIR" },
+    { "A/Y: DIGITAR PALPITE", "A/Y: ESCRIBIR RESPUESTA" },
+    { "A/Y: DIGITE UMA MENSAGEM...", "A/Y: ESCRIBE UN MENSAJE..." },
+    { "A: DIGITAR  X: APAGAR  Y: ESPAÇO  START: OK  B: CANCELAR", "A: ESCRIBIR  X: BORRAR  Y: ESPACIO  START: OK  B: CANCELAR" },
+    { "A: ENTRAR   X: ATUALIZAR   Y: CRIAR SALA   B: VOLTAR", "A: ENTRAR   X: ACTUALIZAR   Y: CREAR SALA   B: VOLVER" },
+    { "AGUARDANDO MAIS JOGADORES...", "ESPERANDO MÁS JUGADORES..." },
+    { "AGUARDANDO O INÍCIO...", "ESPERANDO EL INICIO..." },
+    { "AGUARDANDO", "ESPERANDO" },
+    { "APAGAR", "BORRAR" },
+    { "APERTE START PARA COMEÇAR", "PULSA START PARA EMPEZAR" },
+    { "BACK: SAIR DA SALA", "BACK: SALIR DE LA SALA" },
+    { "CIMA/BAIXO: ESCOLHER    A: SELECIONAR", "ARRIBA/ABAJO: ELEGIR    A: SELECCIONAR" },
+    { "CODIGO DA SALA (4 CARACTERES)", "CÓDIGO DE LA SALA (4 CARACTERES)" },
+    { "COMEÇA SOZINHA COM 2+ JOGADORES", "EMPIEZA SOLA CON 2+ JUGADORES" },
+    { "CONFIGURAÇÕES", "CONFIGURACIÓN" },
+    { "COR INICIAL DO PINCEL", "COLOR INICIAL DEL PINCEL" },
+    { "CRIAR SALA", "CREAR SALA" },
+    { "CRIAR", "CREAR" },
+    { "CRIE UMA (Y) OU USE PARTIDA RÁPIDA NO MENU", "CREA UNA (Y) O USA PARTIDA RÁPIDA EN EL MENÚ" },
+    { "DESENHA", "DIBUJA" },
+    { "DICAS DE CONTROLE: < DESLIGADAS >", "AYUDA DE CONTROLES: < DESACTIVADA >" },
+    { "DICAS DE CONTROLE: < LIGADAS >", "AYUDA DE CONTROLES: < ACTIVADA >" },
+    { "EM JOGO", "EN JUEGO" },
+    { "ENDEREÇO DO SERVIDOR", "DIRECCIÓN DEL SERVIDOR" },
+    { "ENTRAR COM CÓDIGO", "ENTRAR CON CÓDIGO" },
+    { "ESPACO", "ESPACIO" },
+    { "ESQUERDA/DIREITA: MUDAR    A: PRÓXIMO    B: VOLTAR", "IZQUIERDA/DERECHA: CAMBIAR    A: SIGUIENTE    B: VOLVER" },
+    { "FIM DE JOGO", "FIN DEL JUEGO" },
+    { "IP DO SERVIDOR", "IP DEL SERVIDOR" },
+    { "JOGADORES", "JUGADORES" },
+    { "MENSAGEM", "MENSAJE" },
+    { "NENHUMA SALA ABERTA NO MOMENTO", "NINGUNA SALA ABIERTA EN ESTE MOMENTO" },
+    { "NOME DA SALA", "NOMBRE DE LA SALA" },
+    { "PASSE ESTE CÓDIGO AOS AMIGOS", "PASA ESTE CÓDIGO A TUS AMIGOS" },
+    { "PRÓXIMO DESENHISTA...", "SIGUIENTE DIBUJANTE..." },
+    { "SALA PRIVADA NÃO APARECE NA LISTA. O CÓDIGO SERÁ MOSTRADO DENTRO DA SALA.", "LA SALA PRIVADA NO APARECE EN LA LISTA. EL CÓDIGO SE MOSTRARÁ DENTRO DE LA SALA." },
+    { "SALA PÚBLICA APARECE NA LISTA E COMEÇA SOZINHA COM 2+ JOGADORES.", "LA SALA PÚBLICA APARECE EN LA LISTA Y EMPIEZA SOLA CON 2+ JUGADORES." },
+    { "SALAS DISPONÍVEIS", "SALAS DISPONIBLES" },
+    { "SENHA (VAZIO = SEM SENHA)", "CONTRASEÑA (VACÍO = SIN CONTRASEÑA)" },
+    { "SENHA DA SALA", "CONTRASEÑA DE LA SALA" },
+    { "SENHA", "CLAVE" },
+    { "SENHA: NENHUMA", "CONTRASEÑA: NINGUNA" },
+    { "SENHA: (NÃO PRECISA, USA CÓDIGO)", "CONTRASEÑA: (NO HACE FALTA, USA CÓDIGO)" },
+    { "SEU NOME (ATE 12 LETRAS)", "TU NOMBRE (HASTA 12 LETRAS)" },
+    { "SEU NOME", "TU NOMBRE" },
+    { "SEU PALPITE", "TU RESPUESTA" },
+    { "STICK MOVE  RT/A DESENHA  < > COR  LB/RB TAMANHO", "STICK MOVER  RT/A DIBUJA  < > COLOR  LB/RB TAMAÑO" },
+    { "USE O IP DO SERVIDOR (EX.: 203.0.113.10), NÃO O NOME DO SITE", "USA LA IP DEL SERVIDOR (EJ.: 203.0.113.10), NO EL NOMBRE DEL SITIO" },
+    { "VOLTAR", "VOLVER" },
+    { "Jogador", "Jugador" },
+    // mensagens do servidor / cliente
+    { "Jogo iniciado!", "¡Juego iniciado!" },
+    { "Voce agora e o dono da sala", "Ahora eres el dueño de la sala" },
+    { "Quase la!", "¡Casi!" },
+    { "Todos acertaram", "Todos acertaron" },
+    { "Tempo esgotado", "Se acabó el tiempo" },
+    { "O desenhista saiu", "El dibujante salió" },
+    { "Jogadores insuficientes", "Jugadores insuficientes" },
+    { "Fim de jogo", "Fin del juego" },
+    { "Sala cheia", "Sala llena" },
+    { "Nao foi possivel criar a sala", "No se pudo crear la sala" },
+    { "Sala nao encontrada", "Sala no encontrada" },
+    { "Senha incorreta", "Contraseña incorrecta" },
+    { "Codigo invalido", "Código inválido" },
+    { "Servidor cheio", "Servidor lleno" },
+    { "So o dono inicia", "Solo el dueño inicia" },
+    { "Precisa de 2 jogadores", "Se necesitan 2 jugadores" },
+    { "Comando desconhecido", "Comando desconocido" },
+    { "Conexao perdida", "Conexión perdida" },
+    { "Dados invalidos do servidor", "Datos inválidos del servidor" },
+    { "Falha ao conectar no servidor", "Error al conectar con el servidor" },
+    { "Nao foi possivel conectar (use o IP do servidor)", "No se pudo conectar (usa la IP del servidor)" },
+    { 0, 0 }
+};
+// troca so o comeco do texto
+static const TrPair kTrPrefix[] = {
+    { "JOGADORES: < ", "JUGADORES: < " },
+    { "VELOCIDADE DO CURSOR: < ", "VELOCIDAD DEL CURSOR: < " },
+    { "ZONA MORTA DO ANALÓGICO: < ", "ZONA MUERTA DEL ANALÓGICO: < " },
+    { "X BORRACHA  Y LIMPA  BACK SAIR   PINCEL ", "X BORRADOR  Y LIMPIAR  BACK SALIR   PINCEL " },
+    { "SALAS ABERTAS AGORA: ", "SALAS ABIERTAS AHORA: " },
+    { "A palavra era: ", "La palabra era: " },
+    { "A partida comeca em ", "La partida comienza en " },
+    { "DESENHE: ", "DIBUJA: " },
+    { "RODADA ", "RONDA " },
+    { "NOME: ", "NOMBRE: " },
+    { "SENHA: ", "CONTRASEÑA: " },
+    { 0, 0 }
+};
+// mensagens do sistema (sem ':' no texto): final ou trecho do meio
+static const TrPair kTrTail[] = {
+    { " entrou", " entró" },
+    { " saiu", " salió" },
+    { " esta desenhando", " está dibujando" },
+    { 0, 0 }
+};
+static bool StartsWith(const std::string& s, const char* p) { size_t n = strlen(p); return s.size() >= n && s.compare(0, n, p) == 0; }
+
+static std::string Tr(const char* in) {
+    if (g_lang == 0) return in;
+    std::string s(in);
+    for (int i = 0; kTrExact[i].pt; i++) if (s == kTrExact[i].pt) return kTrExact[i].es;
+    for (int i = 0; kTrPrefix[i].pt; i++)
+        if (StartsWith(s, kTrPrefix[i].pt)) return std::string(kTrPrefix[i].es) + s.substr(strlen(kTrPrefix[i].pt));
+    if (s.find(':') == std::string::npos) {
+        for (int i = 0; kTrTail[i].pt; i++) {
+            size_t n = strlen(kTrTail[i].pt);
+            if (s.size() > n && s.compare(s.size() - n, n, kTrTail[i].pt) == 0) return s.substr(0, s.size() - n) + kTrTail[i].es;
+        }
+        size_t p = s.find(" acertou! +");
+        if (p != std::string::npos) return s.substr(0, p) + " ¡acertó! +" + s.substr(p + 11);
+    }
+    return s;
+}
+
+// desenha igual ao renderizador de verdade, so trocando os textos
+class LangRenderer : public GRenderer {
+public:
+    explicit LangRenderer(GRenderer& r) : m(r) {}
+    virtual void FillRect(int x, int y, int w, int h, unsigned c) { m.FillRect(x, y, w, h, c); }
+    virtual void Text(int x, int y, const char* s, unsigned c, int sc) { m.Text(x, y, Tr(s).c_str(), c, sc); }
+    virtual int  TextWidth(const char* s, int sc) { return m.TextWidth(Tr(s).c_str(), sc); }
+    virtual void Blit(int x, int y, int w, int h, const unsigned* px, int sc) { m.Blit(x, y, w, h, px, sc); }
+    virtual void FillRoundRect(int x, int y, int w, int h, int rad, unsigned c) { m.FillRoundRect(x, y, w, h, rad, c); }
+    virtual void Panel(int x, int y, int w, int h, int rad, int b, unsigned bc, unsigned fc) { m.Panel(x, y, w, h, rad, b, bc, fc); }
+    virtual void FillCircle(int cx, int cy, int rad, unsigned c) { m.FillCircle(cx, cy, rad, c); }
+    virtual void FillGradV(int x, int y, int w, int h, unsigned t, unsigned b) { m.FillGradV(x, y, w, h, t, b); }
+    virtual void DrawBg(int l) { m.DrawBg(l); }
+    virtual void DrawLogo(int x, int y) { m.DrawLogo(x, y); }
+    virtual void DrawIcon(int id, int x, int y, int sz, unsigned c) { m.DrawIcon(id, x, y, sz, c); }
+    virtual void DrawCrown(int x, int y, int w) { m.DrawCrown(x, y, w); }
+    virtual void DrawIllustration(int x, int y) { m.DrawIllustration(x, y); }
+    virtual void TextOutlined(int x, int y, const char* s, unsigned f, unsigned o, int sc, int t) { m.TextOutlined(x, y, Tr(s).c_str(), f, o, sc, t); }
+private:
+    GRenderer& m;
+};
+
 static std::string Trunc(const std::string& s, size_t n) { return s.size() <= n ? s : s.substr(0, n); }
-static float Dead(float v) { return fabsf(v) < 0.18f ? 0.0f : v; }
+static const float kSpeeds[5] = { 350.0f, 525.0f, 700.0f, 875.0f, 1050.0f };
+static const float kDeads[5] = { 0.08f, 0.13f, 0.18f, 0.25f, 0.32f };
+static float DeadZ(float v, float z) { return fabsf(v) < z ? 0.0f : v; }
 
 // ---------------- construcao ----------------
 GarticApp::GarticApp()
@@ -50,7 +195,9 @@ GarticApp::GarticApp()
       pLB(false), pRB(false), pStart(false), pBack(false), m_now(0), m_dt(16),
       m_oskOpen(false), m_oskPurpose(P_NONE), m_oskMax(0), m_oskCx(0), m_oskCy(0),
       m_screen(SC_CONNECT), m_sel(2), m_host(GARTIC_DEFAULT_HOST), m_nick("Jogador"), m_port(GARTIC_DEFAULT_PORT),
-      m_lastRoomsReq(0), m_cMax(8), m_cPrivate(false),
+      m_lastRoomsReq(0),
+      m_setSpeed(2), m_setDead(2), m_setBrush(2), m_setColor(1), m_setLang(0), m_setHints(true),
+      m_cMax(8), m_cPrivate(false),
       m_curX(500), m_curY(500), m_color(1), m_size(2), m_penDown(false), m_penValid(false),
       m_penX(0), m_penY(0), m_penSendMs(0), m_canvasDirty(true), m_overlayKind(0), m_overlayUntil(0)
 {
@@ -215,7 +362,7 @@ void GarticApp::Update(const GInput& in) {
     }
     if (client.inRoom && m_screen != SC_ROOM) {
         m_screen = SC_ROOM; m_oskOpen = false; m_overlayKind = 0;
-        m_curX = 500; m_curY = 500; m_penValid = false; m_color = 1; m_size = 2;
+        m_curX = 500; m_curY = 500; m_penValid = false; m_color = m_setColor; m_size = m_setBrush;
     }
     if (!client.inRoom && m_screen == SC_ROOM) {
         m_screen = SC_MENU; m_sel = 0; m_oskOpen = false; client.RefreshRooms(); m_lastRoomsReq = t;
@@ -250,6 +397,7 @@ void GarticApp::Update(const GInput& in) {
     case SC_ROOMS:   UpdateRooms(); break;
     case SC_CREATE:  UpdateCreate(); break;
     case SC_ROOM:    UpdateRoom(in); break;
+    case SC_SETTINGS: UpdateSettings(); break;
     }
 }
 
@@ -266,17 +414,40 @@ void GarticApp::UpdateConnect() {
 }
 
 void GarticApp::UpdateMenu() {
-    if (nUp)   m_sel = (m_sel + 4) % 5;
-    if (nDown) m_sel = (m_sel + 1) % 5;
+    if (nUp)   m_sel = (m_sel + 5) % 6;
+    if (nDown) m_sel = (m_sel + 1) % 6;
     if (pB) { client.Disconnect(); m_screen = SC_CONNECT; m_sel = 2; return; }
     if (!pA) return;
     switch (m_sel) {
-    case 0: client.QuickMatch(); break;
+    case 0: client.QuickMatch(m_setLang ? "es" : "pt"); break;
     case 1: m_screen = SC_ROOMS; m_sel = 0; client.RefreshRooms(); m_lastRoomsReq = m_now; break;
     case 2:
         m_screen = SC_CREATE; m_sel = 0; m_cName = "Sala de " + client.myNick; m_cPass.clear(); m_cMax = 8; m_cPrivate = false; break;
     case 3: OskOpen(P_CODE, "CODIGO DA SALA (4 CARACTERES)", "", 4); break;
-    case 4: client.Disconnect(); m_screen = SC_CONNECT; m_sel = 2; break;
+    case 4: m_screen = SC_SETTINGS; m_sel = 0; break;
+    case 5: client.Disconnect(); m_screen = SC_CONNECT; m_sel = 2; break;
+    }
+}
+
+void GarticApp::UpdateSettings() {
+    if (nUp)   m_sel = (m_sel + 6) % 7;
+    if (nDown) m_sel = (m_sel + 1) % 7;
+    if (pB) { m_screen = SC_MENU; m_sel = 4; return; }
+    int d = 0;
+    if (nLeft) d = -1;
+    if (nRight || pA) d = 1;
+    if (m_sel == 6) { if (pA) { m_screen = SC_MENU; m_sel = 4; } return; }
+    if (!d) return;
+    switch (m_sel) {
+    case 0: m_setSpeed = (m_setSpeed + d + 5) % 5; break;
+    case 1: m_setDead = (m_setDead + d + 5) % 5; break;
+    case 2: m_setBrush = (m_setBrush + d + 8) % 8; break;
+    case 3: m_setColor = (m_setColor + d + 16) % 16; break;
+    case 4: m_setHints = !m_setHints; break;
+    case 5:
+        m_setLang = m_setLang ? 0 : 1;
+        if (m_nick == "Jogador" || m_nick == "Jugador") m_nick = m_setLang ? "Jugador" : "Jogador";   // apelido padrao acompanha o idioma
+        break;
     }
 }
 
@@ -311,7 +482,7 @@ void GarticApp::UpdateCreate() {
     case 1: m_cMax = (m_cMax >= 12) ? 2 : m_cMax + 1; break;
     case 2: m_cPrivate = !m_cPrivate; break;
     case 3: if (!m_cPrivate) OskOpen(P_ROOMPASS, "SENHA (VAZIO = SEM SENHA)", m_cPass, 12); break;
-    case 4: client.CreateRoom(m_cName, m_cMax, m_cPrivate, m_cPrivate ? std::string() : m_cPass); break;
+    case 4: client.CreateRoom(m_cName, m_cMax, m_cPrivate, m_cPrivate ? std::string() : m_cPass, m_setLang ? "es" : "pt"); break;
     case 5: m_screen = SC_MENU; m_sel = 2; break;
     }
 }
@@ -330,8 +501,8 @@ void GarticApp::UpdateRoom(const GInput& in) {
     }
 
     // ---- desenhista ----
-    float lx = Dead(in.lx), ly = Dead(in.ly);
-    float spd = 700.0f * (float)m_dt / 1000.0f;
+    float lx = DeadZ(in.lx, kDeads[m_setDead]), ly = DeadZ(in.ly, kDeads[m_setDead]);
+    float spd = kSpeeds[m_setSpeed] * (float)m_dt / 1000.0f;
     m_curX += lx * spd; m_curY -= ly * spd;
     if (m_curX < 0) m_curX = 0;
     if (m_curX > 1000) m_curX = 1000;
@@ -430,12 +601,18 @@ void GarticApp::ErrorBar(GRenderer& r) {
 }
 
 void GarticApp::Render(GRenderer& r) {
+    g_lang = m_setLang;
+    if (g_lang) { LangRenderer lr(r); RenderAll(lr); } else RenderAll(r);
+}
+
+void GarticApp::RenderAll(GRenderer& r) {
     switch (m_screen) {
     case SC_CONNECT: RenderConnect(r); break;
     case SC_MENU:    RenderMenu(r); break;
     case SC_ROOMS:   RenderRooms(r); break;
     case SC_CREATE:  RenderCreate(r); break;
     case SC_ROOM:    RenderRoom(r); break;
+    case SC_SETTINGS: RenderSettings(r); break;
     }
     ErrorBar(r);
     if (m_oskOpen) OskRender(r);
@@ -455,12 +632,33 @@ void GarticApp::RenderConnect(GRenderer& r) {
 
 void GarticApp::RenderMenu(GRenderer& r) {
     RenderBackground(r, client.myNick.c_str());
-    const char* items[5] = { "PARTIDA RÁPIDA", "SALAS DISPONÍVEIS", "CRIAR SALA", "ENTRAR COM CÓDIGO", "DESCONECTAR" };
-    const int icons[5] = { ICON_PLAY, ICON_PEOPLE, ICON_PLUS, ICON_ENTER, ICON_WIFI };
-    for (int i = 0; i < 5; i++) Button(r, 340, 140 + i * 90, 600, 76, items[i], m_sel == i, icons[i]);
+    const char* items[6] = { "PARTIDA RÁPIDA", "SALAS DISPONÍVEIS", "CRIAR SALA", "ENTRAR COM CÓDIGO", "CONFIGURAÇÕES", "DESCONECTAR" };
+    const int icons[6] = { ICON_PLAY, ICON_PEOPLE, ICON_PLUS, ICON_ENTER, ICON_GEAR, ICON_WIFI };
+    for (int i = 0; i < 6; i++) Button(r, 340, 112 + i * 76, 600, 66, items[i], m_sel == i, icons[i]);
     char buf[64]; snprintf(buf, sizeof(buf), "SALAS ABERTAS AGORA: %d", (int)client.rooms.size());
-    r.FillRoundRect(409, 616, 462, 50, 25, 0xFF1D1590);
+    r.FillRoundRect(409, 618, 462, 46, 23, 0xFF1D1590);
     r.Text(640 - r.TextWidth(buf, 2) / 2, 632, buf, 0xFFFFFFFF, 2);
+}
+
+void GarticApp::RenderSettings(GRenderer& r) {
+    RenderBackground(r, "CONFIGURAÇÕES");
+    char b[64];
+    snprintf(b, sizeof(b), "VELOCIDADE DO CURSOR: < %d >", m_setSpeed + 1);
+    Button(r, 240, 104, 800, 66, b, m_sel == 0);
+    snprintf(b, sizeof(b), "ZONA MORTA DO ANALÓGICO: < %d%% >", (int)(kDeads[m_setDead] * 100.0f + 0.5f));
+    Button(r, 240, 180, 800, 66, b, m_sel == 1);
+    snprintf(b, sizeof(b), "PINCEL INICIAL: < %d >", m_setBrush + 1);
+    Button(r, 240, 256, 800, 66, b, m_sel == 2);
+    Button(r, 240, 332, 800, 66, "COR INICIAL DO PINCEL", m_sel == 3);
+    {   // amostra da cor escolhida
+        int sx = 240 + 800 - 80, sy = 332 + 11;
+        r.FillRoundRect(sx - 3, sy - 3, 50, 50, 14, 0xFFFFFFFF);
+        r.FillRoundRect(sx, sy, 44, 44, 11, kPalette[m_setColor]);
+    }
+    Button(r, 240, 408, 800, 66, m_setHints ? "DICAS DE CONTROLE: < LIGADAS >" : "DICAS DE CONTROLE: < DESLIGADAS >", m_sel == 4);
+    Button(r, 240, 484, 800, 66, m_setLang ? "IDIOMA: < ESPAÑOL >" : "IDIOMA: < PORTUGUÊS >", m_sel == 5);
+    Button(r, 240, 570, 800, 66, "VOLTAR", m_sel == 6);
+    r.Text(240, 646, "ESQUERDA/DIREITA: MUDAR    A: PRÓXIMO    B: VOLTAR", C_DIM, 2);
 }
 
 void GarticApp::RenderRooms(GRenderer& r) {
@@ -482,6 +680,8 @@ void GarticApp::RenderRooms(GRenderer& r) {
         r.DrawIcon(ICON_PEOPLE, 690, y + 10, 44, 0xFFFFFFFF);
         r.Text(744, y + 21, b, 0xFFFFFFFF, 3);
         if (rm.locked) r.Text(850, y + 21, "SENHA", 0xFFFFD43B, 3);
+        r.FillRoundRect(600, y + 16, 62, 32, 16, 0xFF1D1590);
+        { const char* lg = rm.lang == "es" ? "ES" : "PT"; r.Text(631 - r.TextWidth(lg, 2) / 2, y + 22, lg, 0xFFFFFFFF, 2); }
         r.Text(1010, y + 25, rm.playing ? "EM JOGO" : "AGUARDANDO", rm.playing ? 0xFFC4C6FF : 0xFF7DF0A8, 2);
     }
     r.Text(60, 650, "A: ENTRAR   X: ATUALIZAR   Y: CRIAR SALA   B: VOLTAR", C_DIM, 2);
@@ -611,12 +811,14 @@ void GarticApp::RenderRoom(GRenderer& r) {
                 r.FillRoundRect(x, 627, 32, 32, 8, kPalette[i]);
                 if (i == 0) r.FillRoundRect(x + 1, 628, 30, 30, 7, 0xFFEEEEEE);
             }
-            r.Text(30, 668, "STICK MOVE  RT/A DESENHA  < > COR  LB/RB TAMANHO", C_DIM, 2);
-            snprintf(b, sizeof(b), "X BORRACHA  Y LIMPA  BACK SAIR   PINCEL %d", m_size + 1);
+            if (m_setHints) r.Text(30, 668, "STICK MOVE  RT/A DESENHA  < > COR  LB/RB TAMANHO", C_DIM, 2);
+            snprintf(b, sizeof(b), m_setHints ? "X BORRACHA  Y LIMPA  BACK SAIR   PINCEL %d" : "PINCEL %d", m_size + 1);
             r.Text(30, 692, b, C_DIM, 2);
         } else {
-            r.Text(30, 640, "A/Y: DIGITAR PALPITE", C_ACC, 2);
-            r.Text(30, 668, "BACK: SAIR DA SALA", C_DIM, 2);
+            if (m_setHints) {
+                r.Text(30, 640, "A/Y: DIGITAR PALPITE", C_ACC, 2);
+                r.Text(30, 668, "BACK: SAIR DA SALA", C_DIM, 2);
+            }
         }
 
         // avisos sobre o canvas

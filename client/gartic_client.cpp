@@ -115,7 +115,7 @@ void GarticClient::HandleLine(const std::string& line) {
     else if (c == "ROOMLIST") { m_tmpRooms.clear(); }
     else if (c == "ROOM") {
         GRoom r; r.id = Str(f, 1); r.name = Str(f, 2); r.cur = ToInt(f, 3); r.max = ToInt(f, 4);
-        r.locked = ToInt(f, 5) != 0; r.playing = ToInt(f, 6) != 0;
+        r.locked = ToInt(f, 5) != 0; r.playing = ToInt(f, 6) != 0; r.lang = Str(f, 7);
         m_tmpRooms.push_back(r);
     }
     else if (c == "ROOMEND") { rooms = m_tmpRooms; roomsUpdated = true; }
@@ -165,18 +165,19 @@ void GarticClient::HandleLine(const std::string& line) {
 
 // ---------------- acoes ----------------
 void GarticClient::RefreshRooms() { if (m_conn == C_ONLINE) SendLine("LIST"); }
-void GarticClient::CreateRoom(const std::string& name, int maxPlayers, bool priv, const std::string& pass) {
+void GarticClient::CreateRoom(const std::string& name, int maxPlayers, bool priv, const std::string& pass, const char* lang) {
     if (m_conn != C_ONLINE) return;
     std::vector<std::string> f;
     f.push_back("CREATE"); f.push_back(name.empty() ? std::string("Sala") : name);
     f.push_back(GarticInt(maxPlayers)); f.push_back(priv ? "1" : "0"); f.push_back(pass.empty() ? std::string("-") : pass);
+    f.push_back(lang ? lang : "pt");
     SendFields(f);
 }
 void GarticClient::JoinRoom(const std::string& id, const std::string& pass) {
     if (m_conn == C_ONLINE) SendLine("JOIN", id, pass.empty() ? std::string("-") : pass);
 }
 void GarticClient::JoinCode(const std::string& code) { if (m_conn == C_ONLINE) SendLine("JOINCODE", code); }
-void GarticClient::QuickMatch() { if (m_conn == C_ONLINE) SendLine("QUICK"); }
+void GarticClient::QuickMatch(const char* lang) { if (m_conn == C_ONLINE) SendLine("QUICK", lang ? lang : "pt"); }
 void GarticClient::LeaveRoom() { if (m_conn == C_ONLINE) SendLine("LEAVE"); }
 void GarticClient::StartGame() { if (m_conn == C_ONLINE) SendLine("START"); }
 void GarticClient::SendStroke(const GStroke& s) {
