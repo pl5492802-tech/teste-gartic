@@ -633,7 +633,7 @@ void GarticApp::RenderConnect(GRenderer& r) {
 void GarticApp::RenderMenu(GRenderer& r) {
     RenderBackground(r, client.myNick.c_str());
     const char* items[6] = { "PARTIDA RÁPIDA", "SALAS DISPONÍVEIS", "CRIAR SALA", "ENTRAR COM CÓDIGO", "CONFIGURAÇÕES", "DESCONECTAR" };
-    const int icons[6] = { ICON_PLAY, ICON_PEOPLE, ICON_PLUS, ICON_ENTER, ICON_GEAR, ICON_WIFI };
+    const int icons[6] = { ICON_PLAY, ICON_PEOPLE, ICON_PLUS, ICON_ENTER, -1, ICON_WIFI };
     for (int i = 0; i < 6; i++) Button(r, 340, 112 + i * 76, 600, 66, items[i], m_sel == i, icons[i]);
     char buf[64]; snprintf(buf, sizeof(buf), "SALAS ABERTAS AGORA: %d", (int)client.rooms.size());
     r.FillRoundRect(409, 618, 462, 46, 23, 0xFF1D1590);
