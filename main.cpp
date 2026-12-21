@@ -18,7 +18,7 @@ static uint32_t g_swap[1280 * 720];   // pixels convertidos para a ordem da tela
 
 static float Stick(int16_t v) {
     float f = (float)v / 32767.0f;
-    if (f > -0.20f && f < 0.20f) return 0.0f;     // zona morta
+    // a zona morta e ajustada nas CONFIGURACOES do jogo
     return f > 1.0f ? 1.0f : (f < -1.0f ? -1.0f : f);
 }
 
