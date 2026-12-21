@@ -421,7 +421,7 @@ function handle(c, f) {
       const s = [
         Math.max(0, Math.min(1000, v[0])), Math.max(0, Math.min(1000, v[1])),
         Math.max(0, Math.min(1000, v[2])), Math.max(0, Math.min(1000, v[3])),
-        Math.max(0, Math.min(15, v[4])), Math.max(0, Math.min(7, v[5]))
+        Math.max(0, Math.min(15, v[4])), Math.max(0, Math.min(8, v[5]))   // 8 = balde
       ];
       if (r.strokes.length < MAX_STROKES) r.strokes.push(s);
       bcastExcept(r, c, 'STROKE', ...s);
