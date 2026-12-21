@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 #include "gartic_net.h"
+#include "gartic_mqtt.h"
+#include "gartic_hub.h"
 
 struct GRoom   { std::string id, name; int cur, max; bool locked, playing; std::string lang, theme; };
 struct GPlayer { std::string id, nick; int score; bool drawing, host; };
@@ -18,7 +20,8 @@ public:
     GarticClient();
 
     // ---- conexao ----
-    bool Connect(const char* host, int port, const char* nick);
+    // brokers: lista "ip1,ip2" de brokers MQTT (o jogador nunca digita isso)
+    bool Connect(const char* brokers, int port, const char* nick);
     void Disconnect();
     void Update();                      // chame uma vez por frame
     Conn GetConn() const { return m_conn; }
@@ -63,20 +66,32 @@ public:
 
 private:
     void HandleLine(const std::string& line);
-    void SendLine(const std::string& a);
-    void SendLine(const std::string& a, const std::string& b);
-    void SendLine(const std::string& a, const std::string& b, const std::string& c);
-    void SendFields(const std::vector<std::string>& f);
+    void SendCmd(const std::vector<std::string>& f);      // comando do jogador -> dono da sala
+    void SendCmd1(const std::string& a);
+    void SendCmd2(const std::string& a, const std::string& b);
     void AddChat(int kind, const std::string& nick, const std::string& text);
     void ResetRoom();
     void SetError(const std::string& e);
+    void PumpMqtt(unsigned now);
+    void DrainHub();
+    void StartHosting(const std::string& name, int maxPlayers, bool priv, const std::string& pass, const std::string& lang, const std::string& theme);
+    void StopHosting();
+    void JoinRemote(const std::string& roomId, const std::string& pass);
+    void LeaveRemoteTopics();
+    void FinishListing();
+    void NewRoomId(bool priv, std::string& id);
+    static std::string T(const std::string& a, const std::string& b = std::string(), const std::string& c = std::string(), const std::string& d = std::string());
 
-    GarticSocket m_sock;
+    GarticMqtt m_mqtt;
+    GarticHub m_hub;
     Conn m_conn;
-    std::string m_inbuf;
     std::string m_nick;
-    unsigned m_lastPingMs;
-    bool m_hello;
+    bool m_hosting, m_hasRemote;
+    std::string m_remoteRoom;            // sala em que entrei como convidado (ou tentando entrar)
+    bool m_joinWait; unsigned m_joinStart; bool m_joinByCode;
+    bool m_listing; unsigned m_listStart;
+    bool m_quick; std::string m_quickLang;
+    unsigned m_lastDn, m_lastPingMs, m_rng;
     std::vector<GRoom> m_tmpRooms;
 };
 

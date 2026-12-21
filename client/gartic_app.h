@@ -11,10 +11,10 @@
 #include "gartic_assets.h"
 
 #ifndef GARTIC_DEFAULT_HOST
-#define GARTIC_DEFAULT_HOST "192.168.0.10"   // IP do seu servidor (a pessoa pode mudar na tela)
+#define GARTIC_DEFAULT_HOST "5.196.78.28"   // brokers MQTT separados por virgula (IP primeiro; nomes so se o DNS do console funcionar)
 #endif
 #ifndef GARTIC_DEFAULT_PORT
-#define GARTIC_DEFAULT_PORT 7777
+#define GARTIC_DEFAULT_PORT 1883
 #endif
 
 struct GInput {
@@ -66,6 +66,10 @@ private:
     void RenderConnect(GRenderer& r); void RenderSettings(GRenderer& r); void RenderMenu(GRenderer& r); void RenderRooms(GRenderer& r);
     void RenderCreate(GRenderer& r); void RenderRoom(GRenderer& r);
     void RenderAll(GRenderer& r);
+    void RenderIntro(GRenderer& r);          // abertura: creditos
+    static const unsigned INTRO_MS = 5000;
+    unsigned m_introStart, m_introT;
+    bool m_intro;
     void RenderBackground(GRenderer& r, const char* title);
     void Button(GRenderer& r, int x, int y, int w, int h, const char* text, bool sel, int icon = -1);
     void ErrorBar(GRenderer& r);
@@ -85,7 +89,9 @@ private:
 
     // sala / desenho
     static const int CW = 320, CH = 240;
-    void CanvasClear(); void CanvasSeg(const GStroke& s);
+    void CanvasClear(); void CanvasSeg(const GStroke& s); void CanvasFill(int x, int y, unsigned col);
+    static const int FILL_SIZE = 8;          // "tamanho" especial de traco que significa balde
+    bool m_bucket, m_prevDraw;
     std::vector<unsigned> m_canvas;
     float m_curX, m_curY; int m_color, m_size;
     bool m_penDown, m_penValid; float m_penX, m_penY; unsigned m_penSendMs;

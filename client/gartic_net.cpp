@@ -1,6 +1,7 @@
 // gartic_net.cpp
 #include "gartic_net.h"
 #include <string.h>
+#include <stdlib.h>
 
 #if defined(_XBOX)
   // ---- Xbox 360 (XDK): Winsock ----
@@ -41,7 +42,7 @@
   #include <netinet/in.h>
   #include <netinet/tcp.h>
   #include <arpa/inet.h>
-  #include <netdb.h>
+  #include <stdlib.h>
   #include <unistd.h>
   #include <fcntl.h>
   #include <errno.h>
@@ -66,28 +67,104 @@ void GarticSocket::Close() {
 }
 
 
-// Aceita IP em texto (203.0.113.10) ou nome (meujogo.duckdns.org). Nome usa o DNS do console.
+// ---------------- resolucao de nome (DNS proprio, via UDP) ----------------
+// O console/xsdk nao tem gethostbyname/getaddrinfo, entao o jogo fala DNS direto com
+// servidores publicos (8.8.8.8 e 1.1.1.1). Assim o jogador nunca digita IP: o jogo usa
+// um nome (ex.: meujogo.duckdns.org) e o IP do servidor pode mudar sem recompilar.
+static bool ParseIpLiteral(const char* s, unsigned long& ip) {
+    unsigned v[4]; int n = 0; unsigned cur = 0; bool have = false;
+    for (const char* p = s;; ++p) {
+        if (*p >= '0' && *p <= '9') { cur = cur * 10 + (unsigned)(*p - '0'); have = true; if (cur > 255) return false; }
+        else if (*p == '.' || *p == 0) {
+            if (!have || n >= 4) return false;
+            v[n++] = cur; cur = 0; have = false;
+            if (*p == 0) break;
+        } else return false;
+    }
+    if (n != 4) return false;
+    unsigned char b[4] = { (unsigned char)v[0], (unsigned char)v[1], (unsigned char)v[2], (unsigned char)v[3] };
+    memcpy(&ip, b, 4);   // ordem de rede
+    return ip != 0;
+}
+
+static bool DnsQueryA(const char* name, unsigned long dnsIp, int dnsPort, unsigned long& out, int timeoutMs) {
+    unsigned char q[300]; int n = 0;
+    const unsigned short id = 0x4747;
+    q[n++] = id >> 8; q[n++] = id & 255; q[n++] = 0x01; q[n++] = 0x00;   // recursao desejada
+    q[n++] = 0; q[n++] = 1; q[n++] = 0; q[n++] = 0; q[n++] = 0; q[n++] = 0; q[n++] = 0; q[n++] = 0;
+    const char* p = name;
+    while (*p) {
+        const char* dot = p; while (*dot && *dot != '.') ++dot;
+        int len = (int)(dot - p);
+        if (len <= 0 || len > 63 || n + len + 6 > (int)sizeof(q)) return false;
+        q[n++] = (unsigned char)len; memcpy(q + n, p, (size_t)len); n += len;
+        p = *dot ? dot + 1 : dot;
+    }
+    q[n++] = 0; q[n++] = 0; q[n++] = 1; q[n++] = 0; q[n++] = 1;           // tipo A, classe IN
+
+    int s = (int)socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (s == (int)G_INVALID) return false;
+    sockaddr_in a; memset(&a, 0, sizeof(a));
+    a.sin_family = AF_INET; a.sin_port = htons((unsigned short)dnsPort); a.sin_addr.s_addr = dnsIp;
+    bool ok = false;
+    if (sendto(s, (const char*)q, n, 0, (sockaddr*)&a, sizeof(a)) == n) {
+        unsigned start = GarticTickMs();
+        for (;;) {
+            int left = timeoutMs - (int)(GarticTickMs() - start);
+            if (left <= 0) break;
+            fd_set rf; FD_ZERO(&rf); FD_SET((unsigned)s, &rf);
+            timeval tv; tv.tv_sec = left / 1000; tv.tv_usec = (left % 1000) * 1000;
+            if (select(s + 1, &rf, NULL, NULL, &tv) <= 0) break;
+            unsigned char r[512];
+            int len = (int)recvfrom(s, (char*)r, sizeof(r), 0, NULL, NULL);
+            if (len < 12 || r[0] != (id >> 8) || r[1] != (id & 255)) continue;   // resposta de outra coisa
+            if ((r[3] & 15) != 0) break;                                         // erro do DNS (nome nao existe)
+            int qd = (r[4] << 8) | r[5], an = (r[6] << 8) | r[7];
+            int i = 12;
+            for (int k = 0; k < qd && i < len; k++) {   // pula as perguntas
+                while (i < len && r[i]) { if ((r[i] & 0xC0) == 0xC0) { i++; break; } i += r[i] + 1; }
+                i += 1 + 4;
+            }
+            for (int k = 0; k < an && i + 10 <= len; k++) {
+                while (i < len && r[i]) { if ((r[i] & 0xC0) == 0xC0) { i++; break; } i += r[i] + 1; }
+                i += 1;
+                if (i + 10 > len) break;
+                int type = (r[i] << 8) | r[i + 1], rdlen = (r[i + 8] << 8) | r[i + 9];
+                i += 10;
+                if (i + rdlen > len) break;
+                if (type == 1 && rdlen == 4) { memcpy(&out, r + i, 4); ok = (out != 0); break; }
+                i += rdlen;   // CNAME etc.: segue para o proximo
+            }
+            break;
+        }
+    }
+    G_CLOSE(s);
+    return ok;
+}
+
+// Aceita IP em texto (203.0.113.10) ou nome (meujogo.duckdns.org).
 static bool ResolveHost(const char* host, unsigned long& ip) {
     if (!host || !*host) return false;
-#if defined(_XBOX) || defined(_WIN32)
-    ip = inet_addr(host);
-    if (ip != 0xFFFFFFFFul && ip != 0) return true;
-  #if defined(_WIN32) && !defined(_XBOX)
-    { hostent* he = gethostbyname(host); if (he && he->h_addrtype == AF_INET && he->h_addr_list[0]) { memcpy(&ip, he->h_addr_list[0], 4); return ip != 0; } }
-  #endif
-    return false;
+    if (ParseIpLiteral(host, ip)) return true;
+    if (strcmp(host, "localhost") == 0) { ParseIpLiteral("127.0.0.1", ip); return true; }
+    unsigned long dns[3]; int nd = 0;
+#if !defined(_XBOX) && !defined(_WIN32)
+    const char* env = getenv("GARTIC_DNS");            // so para testar no PC: "127.0.0.1:5353"
+    int port = 53;
+    if (env && *env) {
+        char tmp[64]; strncpy(tmp, env, sizeof(tmp) - 1); tmp[sizeof(tmp) - 1] = 0;
+        char* c = strchr(tmp, ':'); if (c) { *c = 0; port = atoi(c + 1); }
+        unsigned long e; if (ParseIpLiteral(tmp, e)) { dns[nd++] = e; return DnsQueryA(host, dns[0], port, ip, 1500); }
+    }
 #else
-    { struct in_addr ia; if (inet_pton(AF_INET, host, &ia) == 1) { ip = ia.s_addr; return ip != 0; } }
-    struct addrinfo hints; memset(&hints, 0, sizeof(hints));
-    hints.ai_family = AF_INET; hints.ai_socktype = SOCK_STREAM;
-    struct addrinfo* res = 0;
-    if (getaddrinfo(host, 0, &hints, &res) != 0 || !res) return false;
-    bool ok = false;
-    for (struct addrinfo* p = res; p; p = p->ai_next)
-        if (p->ai_family == AF_INET && p->ai_addr) { ip = ((struct sockaddr_in*)p->ai_addr)->sin_addr.s_addr; ok = (ip != 0); break; }
-    freeaddrinfo(res);
-    return ok;
+    const int port = 53;
 #endif
+    unsigned long d; 
+    if (ParseIpLiteral("8.8.8.8", d)) dns[nd++] = d;
+    if (ParseIpLiteral("1.1.1.1", d)) dns[nd++] = d;
+    for (int i = 0; i < nd; i++)
+        if (DnsQueryA(host, dns[i], port, ip, 2000)) return true;
+    return false;
 }
 
 bool GarticSocket::Begin(const char* host, int port) {

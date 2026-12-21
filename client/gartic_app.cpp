@@ -116,9 +116,13 @@ static const TrPair kTrExact[] = {
     { "Dados invalidos do servidor", "Datos inválidos del servidor" },
     { "Falha ao conectar no servidor", "Error al conectar con el servidor" },
     { "Nao foi possivel conectar (confira o endereco do servidor)", "No se pudo conectar (revisa la dirección del servidor)" },
-    { "TOQUE EM CONECTAR PARA ENTRAR. O SERVIDOR JÁ VEM PREENCHIDO.", "PULSA CONECTAR PARA ENTRAR. EL SERVIDOR YA VIENE PUESTO." },
     { "NOME OU IP DO SERVIDOR", "NOMBRE O IP DEL SERVIDOR" },
-    { "SÓ MUDE O SERVIDOR SE QUISER JOGAR EM OUTRO. EX.: GARTIC.DUCKDNS.ORG", "CAMBIA EL SERVIDOR SOLO SI QUIERES JUGAR EN OTRO. EJ.: GARTIC.DUCKDNS.ORG" },
+    { "NAO PRECISA DE IP: O JOGO ENTRA SOZINHO NO SERVIDOR ONLINE.", "NO HACE FALTA IP: EL JUEGO ENTRA SOLO AL SERVIDOR ONLINE." },
+    { "DEPOIS, CRIE UMA SALA (COM SENHA, SE QUISER) OU ENTRE NA DE UM AMIGO.", "DESPUES, CREA UNA SALA (CON CONTRASENA, SI QUIERES) O ENTRA EN LA DE UN AMIGO." },
+    { "A sala nao respondeu", "La sala no responde" },
+    { "Codigo invalido ou sala fechada", "Codigo invalido o sala cerrada" },
+    { "O dono da sala desconectou", "El dueno de la sala se desconecto" },
+    { "O dono saiu, sala encerrada", "El dueno salio, sala cerrada" },
     { "SERVIDOR", "SERVIDOR" },
     { 0, 0 }
 };
@@ -127,7 +131,9 @@ static const TrPair kTrPrefix[] = {
     { "JOGADORES: < ", "JUGADORES: < " },
     { "VELOCIDADE DO CURSOR: < ", "VELOCIDAD DEL CURSOR: < " },
     { "ZONA MORTA DO ANALÓGICO: < ", "ZONA MUERTA DEL ANALÓGICO: < " },
-    { "X BORRACHA  Y LIMPA  BACK SAIR   PINCEL ", "X BORRADOR  Y LIMPIAR  BACK SALIR   PINCEL " },
+    { "B BALDE  X BORRACHA  Y LIMPA  BACK SAIR  PINCEL ", "B CUBO  X BORRADOR  Y LIMPIAR  BACK SALIR  PINCEL " },
+    { "B PINCEL  X BORRACHA  Y LIMPA  BACK SAIR  BALDE", "B PINCEL  X BORRADOR  Y LIMPIAR  BACK SALIR  CUBO" },
+    { "BALDE", "CUBO" },
     { "SALAS ABERTAS AGORA: ", "SALAS ABIERTAS AHORA: " },
     { "A palavra era: ", "La palabra era: " },
     { "A partida comeca em ", "La partida comienza en " },
@@ -195,8 +201,10 @@ private:
 
 static std::string Trunc(const std::string& s, size_t n) { return s.size() <= n ? s : s.substr(0, n); }
 static const float kSpeeds[5] = { 350.0f, 525.0f, 700.0f, 875.0f, 1050.0f };
-static const float kDeads[5] = { 0.08f, 0.13f, 0.18f, 0.25f, 0.32f };
-static float DeadZ(float v, float z) { return fabsf(v) < z ? 0.0f : v; }
+static const int kDeadCount = 8;
+static const float kDeads[8] = { 0.08f, 0.13f, 0.18f, 0.25f, 0.32f, 0.40f, 0.50f, 0.60f };
+// zona morta com reescala: acima dela a velocidade comeca suave em 0 (sem "pulo")
+static float DeadZ(float v, float z) { float a = fabsf(v); if (a < z) return 0.0f; a = (a - z) / (1.0f - z); return v < 0 ? -a : a; }
 
 // ---------------- construcao ----------------
 GarticApp::GarticApp()
@@ -212,6 +220,8 @@ GarticApp::GarticApp()
       m_curX(500), m_curY(500), m_color(1), m_size(2), m_penDown(false), m_penValid(false),
       m_penX(0), m_penY(0), m_penSendMs(0), m_canvasDirty(true), m_overlayKind(0), m_overlayUntil(0)
 {
+    m_bucket = false; m_prevDraw = false;
+    m_intro = true; m_introStart = 0; m_introT = 0;
     m_canvas.assign(CW * CH, 0xFFFFFFFF);
 }
 
@@ -231,9 +241,28 @@ bool GarticApp::Repeat(bool now, Rep& r, unsigned t) {
 // ---------------- canvas ----------------
 void GarticApp::CanvasClear() { std::fill(m_canvas.begin(), m_canvas.end(), 0xFFFFFFFFu); m_canvasDirty = true; }
 
+// balde: pinta a area de mesma cor ligada ao ponto (x, y)
+void GarticApp::CanvasFill(int x, int y, unsigned col) {
+    if (x < 0 || x >= CW || y < 0 || y >= CH) return;
+    unsigned old = m_canvas[y * CW + x];
+    if (old == col) return;
+    std::vector<int> pilha;
+    m_canvas[y * CW + x] = col;
+    pilha.push_back(y * CW + x);
+    while (!pilha.empty()) {
+        int p = pilha.back(); pilha.pop_back();
+        int px = p % CW, py = p / CW;
+        int viz[4] = { px > 0 ? p - 1 : -1, px < CW - 1 ? p + 1 : -1, py > 0 ? p - CW : -1, py < CH - 1 ? p + CW : -1 };
+        for (int i = 0; i < 4; i++)
+            if (viz[i] >= 0 && m_canvas[viz[i]] == old) { m_canvas[viz[i]] = col; pilha.push_back(viz[i]); }
+    }
+    m_canvasDirty = true;
+}
+
 void GarticApp::CanvasSeg(const GStroke& s) {
     int x1 = s.x1 * (CW - 1) / 1000, y1 = s.y1 * (CH - 1) / 1000;
     int x2 = s.x2 * (CW - 1) / 1000, y2 = s.y2 * (CH - 1) / 1000;
+    if (s.size == FILL_SIZE) { CanvasFill(x1, y1, kPalette[s.color & 15]); return; }
     int rad = s.size < 0 ? 0 : (s.size > 7 ? 7 : s.size);
     unsigned col = kPalette[s.color & 15];
     int dx = abs(x2 - x1), dy = -abs(y2 - y1), sx = x1 < x2 ? 1 : -1, sy = y1 < y2 ? 1 : -1, err = dx + dy;
@@ -373,7 +402,7 @@ void GarticApp::Update(const GInput& in) {
     }
     if (client.inRoom && m_screen != SC_ROOM) {
         m_screen = SC_ROOM; m_oskOpen = false; m_overlayKind = 0;
-        m_curX = 500; m_curY = 500; m_penValid = false; m_color = m_setColor; m_size = m_setBrush;
+        m_curX = 500; m_curY = 500; m_penValid = false; m_color = m_setColor; m_size = m_setBrush; m_bucket = false;
     }
     if (!client.inRoom && m_screen == SC_ROOM) {
         m_screen = SC_MENU; m_sel = 0; m_oskOpen = false; client.RefreshRooms(); m_lastRoomsReq = t;
@@ -400,6 +429,13 @@ void GarticApp::Update(const GInput& in) {
     }
     if (m_overlayKind && t > m_overlayUntil) m_overlayKind = 0;
 
+    if (m_intro) {   // A ou START pulam a abertura
+        if (!m_introStart) m_introStart = t ? t : 1;
+        m_introT = t - m_introStart;
+        if (m_introT >= INTRO_MS || (m_introT > 400 && (pA || pStart))) m_intro = false;
+        return;
+    }
+
     if (m_oskOpen) { OskUpdate(); return; }
 
     switch (m_screen) {
@@ -415,16 +451,11 @@ void GarticApp::Update(const GInput& in) {
 void GarticApp::UpdateConnect() {
     bool connecting = client.GetConn() == GarticClient::C_CONNECTING;
     if (connecting) { if (pB) client.Disconnect(); return; }
-    // ordem na tela: nome (1), conectar (2), servidor (0)
-    if (nUp || nDown) {
-        static const int order[3] = { 1, 2, 0 };
-        int p = 0; for (int i = 0; i < 3; i++) if (order[i] == m_sel) p = i;
-        p = nDown ? (p + 1) % 3 : (p + 2) % 3;
-        m_sel = order[p];
-    }
+    // ordem na tela: nome (1), conectar (2). O servidor (broker MQTT) vai fixo no jogo: ninguem digita IP.
+    if (nUp || nDown) m_sel = (m_sel == 1) ? 2 : 1;
+    if (m_sel == 0) m_sel = 2;
     if (pA) {
-        if (m_sel == 0) OskOpen(P_IP, "NOME OU IP DO SERVIDOR", m_host, 40);
-        else if (m_sel == 1) OskOpen(P_NICK, "SEU NOME (ATE 12 LETRAS)", m_nick, 12);
+        if (m_sel == 1) OskOpen(P_NICK, "SEU NOME (ATE 12 LETRAS)", m_nick, 12);
         else client.Connect(m_host.c_str(), m_port, m_nick.c_str());
     }
 }
@@ -456,7 +487,7 @@ void GarticApp::UpdateSettings() {
     if (!d) return;
     switch (m_sel) {
     case 0: m_setSpeed = (m_setSpeed + d + 5) % 5; break;
-    case 1: m_setDead = (m_setDead + d + 5) % 5; break;
+    case 1: m_setDead = (m_setDead + d + kDeadCount) % kDeadCount; break;
     case 2: m_setBrush = (m_setBrush + d + 8) % 8; break;
     case 3: m_setColor = (m_setColor + d + 16) % 16; break;
     case 4: m_setHints = !m_setHints; break;
@@ -513,7 +544,7 @@ void GarticApp::UpdateRoom(const GInput& in) {
     if (ph == GPH_LOBBY && pStart && client.isHost) { client.StartGame(); return; }
 
     if (!drawer) {
-        m_penValid = false;
+        m_penValid = false; m_bucket = false; m_prevDraw = true;
         if (pA || pY) OskOpen(P_GUESS, ph == GPH_DRAW ? "SEU PALPITE" : "MENSAGEM", "", 40);
         return;
     }
@@ -530,10 +561,21 @@ void GarticApp::UpdateRoom(const GInput& in) {
     if (nRight) m_color = (m_color + 1) & 15;
     if (pLB && m_size > 0) m_size--;
     if (pRB && m_size < 7) m_size++;
-    if (pX) m_color = 0;                                  // borracha
+    if (pX) { m_color = 0; m_bucket = false; }             // borracha
+    if (pB) { m_bucket = !m_bucket; m_penValid = false; }  // balde liga/desliga
     if (pY) { client.SendClear(); CanvasClear(); m_penValid = false; }
 
     bool down = in.rt > 0.3f || in.a;
+    bool clicou = down && !m_prevDraw;
+    m_prevDraw = down;
+    if (m_bucket) {   // um toque = um preenchimento
+        if (clicou) {
+            GStroke s; s.color = m_color; s.size = FILL_SIZE;
+            s.x1 = s.x2 = (int)m_curX; s.y1 = s.y2 = (int)m_curY;
+            CanvasSeg(s); client.SendStroke(s);
+        }
+        return;
+    }
     if (down) {
         GStroke s; s.color = m_color; s.size = m_size;
         if (!m_penValid) {
@@ -618,7 +660,20 @@ void GarticApp::ErrorBar(GRenderer& r) {
     r.Text(48, 679, Trunc(client.lastError, 70).c_str(), 0xFFFFFFFF, 3);
 }
 
+// progresso de 0 a 1 entre os instantes a e b (ms)
+static float Prog(unsigned t, unsigned a, unsigned b) { return t <= a ? 0.0f : t >= b ? 1.0f : (float)(t - a) / (float)(b - a); }
+
+void GarticApp::RenderIntro(GRenderer& r) {
+    const char* a = "CREATED BY";
+    const char* n = "reddit:plucas5432";
+    r.FillRect(0, 0, 1280, 720, 0xFF000000u);
+    const unsigned al = (unsigned)(255 * Prog(m_introT, 0, 800) * (1.0f - Prog(m_introT, INTRO_MS - 800, INTRO_MS)));
+    r.Text(640 - r.TextWidth(a, 4) / 2, 300, a, (al << 24) | 0xBBBBBBu, 4);
+    r.Text(640 - r.TextWidth(n, 5) / 2, 370, n, (al << 24) | 0xFFFFFFu, 5);
+}
+
 void GarticApp::Render(GRenderer& r) {
+    if (m_intro) { RenderIntro(r); return; }
     g_lang = m_setLang;
     if (g_lang) { LangRenderer lr(r); RenderAll(lr); } else RenderAll(r);
 }
@@ -642,11 +697,8 @@ void GarticApp::RenderConnect(GRenderer& r) {
     r.Text(200, 150, "SEU NOME", C_DIM, 2);
     Button(r, 200, 182, 880, 80, m_nick.c_str(), m_sel == 1 && !connecting);
     Button(r, 200, 304, 880, 96, connecting ? "CONECTANDO..." : "CONECTAR", m_sel == 2 || connecting, ICON_WIFI);
-    r.Text(200, 440, "SERVIDOR", C_DIM, 2);
-    std::string sv = "SERVIDOR: " + Trunc(m_host, 34);
-    Button(r, 200, 470, 880, 60, sv.c_str(), m_sel == 0 && !connecting);
-    r.Text(200, 552, "TOQUE EM CONECTAR PARA ENTRAR. O SERVIDOR JÁ VEM PREENCHIDO.", C_DIM, 2);
-    r.Text(200, 584, "SÓ MUDE O SERVIDOR SE QUISER JOGAR EM OUTRO. EX.: GARTIC.DUCKDNS.ORG", C_DIM, 2);
+    r.Text(200, 460, "NAO PRECISA DE IP: O JOGO ENTRA SOZINHO NO SERVIDOR ONLINE.", C_DIM, 2);
+    r.Text(200, 492, "DEPOIS, CRIE UMA SALA (COM SENHA, SE QUISER) OU ENTRE NA DE UM AMIGO.", C_DIM, 2);
     r.Text(200, 616, "CIMA/BAIXO: ESCOLHER    A: SELECIONAR", C_DIM, 2);
 }
 
@@ -830,6 +882,11 @@ void GarticApp::RenderRoom(GRenderer& r) {
         if (drawer) {   // cursor
             int cx = 30 + (int)(m_curX * (CW - 1) / 1000.0f) * 2, cy = 134 + (int)(m_curY * (CH - 1) / 1000.0f) * 2;
             r.FillRect(cx - 12, cy - 1, 25, 3, 0xFFFF1744); r.FillRect(cx - 1, cy - 12, 3, 25, 0xFFFF1744);
+            if (m_bucket) {   // baldinho com a cor escolhida ao lado do cursor
+                r.FillRect(cx + 9, cy + 6, 20, 3, 0xFF000000);
+                r.FillRoundRect(cx + 10, cy + 9, 18, 18, 4, 0xFF000000);
+                r.FillRoundRect(cx + 12, cy + 11, 14, 14, 3, kPalette[m_color]);
+            }
             // paleta
             for (int i = 0; i < 16; i++) {
                 int x = 30 + i * 40;
@@ -838,7 +895,8 @@ void GarticApp::RenderRoom(GRenderer& r) {
                 if (i == 0) r.FillRoundRect(x + 1, 628, 30, 30, 7, 0xFFEEEEEE);
             }
             if (m_setHints) r.Text(30, 668, "STICK MOVE  RT/A DESENHA  < > COR  LB/RB TAMANHO", C_DIM, 2);
-            snprintf(b, sizeof(b), m_setHints ? "X BORRACHA  Y LIMPA  BACK SAIR   PINCEL %d" : "PINCEL %d", m_size + 1);
+            if (m_bucket) snprintf(b, sizeof(b), m_setHints ? "B PINCEL  X BORRACHA  Y LIMPA  BACK SAIR  BALDE" : "BALDE");
+            else snprintf(b, sizeof(b), m_setHints ? "B BALDE  X BORRACHA  Y LIMPA  BACK SAIR  PINCEL %d" : "PINCEL %d", m_size + 1);
             r.Text(30, 692, b, C_DIM, 2);
         } else {
             if (m_setHints) {
